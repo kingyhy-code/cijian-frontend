@@ -14,6 +14,8 @@
 | Vue Router | 路由 |
 | Axios | HTTP 请求 + Token 自动续期 |
 | dayjs | 日期处理 |
+| marked | Markdown 渲染 |
+| mammoth | .docx 文档解析 |
 
 ## 启动
 
