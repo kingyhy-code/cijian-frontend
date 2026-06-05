@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Environment
+.env
+.env.development
+.env.local
+.env.production
+
+# Vite
+.vite/
+
+# Logs
+*.log
+
+# OS
+Thumbs.db
+.DS_Store
+Desktop.ini
+
+# Temp / Screenshots
+temp-screenshot.png
+*-removebg-preview.png
+restart_vite.ps1
+
+# Claude / CodeGraph
+.claude/
+.codegraph/

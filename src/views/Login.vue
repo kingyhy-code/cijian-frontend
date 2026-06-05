@@ -1,0 +1,208 @@
+<template>
+  <div class="login-page">
+    <div class="login-card">
+      <!-- Left: Animated Characters -->
+      <div class="card-left">
+        <AnimatedCharacters
+          :is-typing="isFocused"
+          :show-password="showPwd"
+          :password-length="form.password.length"
+        />
+      </div>
+
+      <!-- Right: Form -->
+      <div class="card-right">
+        <router-link to="/" class="logo">辞间</router-link>
+
+        <div class="form-header">
+          <h1>欢迎回来</h1>
+          <p>请输入你的账号信息</p>
+        </div>
+
+        <el-form ref="formRef" :model="form" :rules="rules" @submit.prevent="handleLogin" class="form-body">
+          <div class="field">
+            <label>邮箱</label>
+            <el-input
+              v-model="form.email"
+              placeholder="you@example.com"
+              size="large"
+              @focus="isFocused = true"
+              @blur="isFocused = false"
+            />
+          </div>
+
+          <div class="field">
+            <label>密码</label>
+            <div class="pwd-field">
+              <el-input
+                v-model="form.password"
+                :type="showPwd ? 'text' : 'password'"
+                placeholder="······"
+                size="large"
+              />
+              <span class="pwd-toggle" @click="showPwd = !showPwd">
+                <el-icon :size="18"><View v-if="showPwd" /><Hide v-else /></el-icon>
+              </span>
+            </div>
+          </div>
+
+          <div class="row">
+            <el-checkbox v-model="remember">记住我</el-checkbox>
+            <router-link to="/forgot-password" class="link">忘记密码？</router-link>
+          </div>
+
+          <InteractiveHoverButton
+            type="submit"
+            :text="loading ? '登录中...' : '登录'"
+            :loading="loading"
+            block
+            size="lg"
+          />
+        </el-form>
+
+        <p class="toggle">还没有账号？<router-link to="/register">立即注册</router-link></p>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { reactive, ref } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
+import { useUserStore } from '@/stores/user'
+import { ElMessage } from 'element-plus'
+import type { FormInstance, FormRules } from 'element-plus'
+import { View, Hide } from '@element-plus/icons-vue'
+import AnimatedCharacters from '@/components/AnimatedCharacters.vue'
+import InteractiveHoverButton from '@/components/InteractiveHoverButton.vue'
+
+const router = useRouter()
+const route = useRoute()
+const userStore = useUserStore()
+const loading = ref(false)
+const formRef = ref<FormInstance>()
+const showPwd = ref(false)
+const remember = ref(false)
+const isFocused = ref(false)
+const form = reactive({ email: '', password: '' })
+
+const rules: FormRules = {
+  email: [
+    { required: true, message: '请输入邮箱', trigger: 'blur' },
+    { type: 'email', message: '邮箱格式不正确', trigger: 'blur' },
+  ],
+  password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
+}
+
+async function handleLogin() {
+  const valid = await formRef.value?.validate().catch(() => false)
+  if (!valid) return
+  loading.value = true
+  try {
+    await userStore.login({ email: form.email, password: form.password })
+    ElMessage.success('登录成功')
+    router.push((route.query.redirect as string) || '/')
+  } catch {} finally { loading.value = false }
+}
+</script>
+
+<style scoped>
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  background: #5ba4e6;
+}
+
+.row :deep(.el-checkbox__label) { color: var(--text-secondary); font-size: 14px; }
+
+.login-card {
+  display: flex;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 20px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  overflow: hidden;
+  width: 860px;
+  max-width: 95vw;
+  height: 600px;
+}
+
+/* Left: Characters */
+.card-left {
+  width: 440px;
+  flex-shrink: 0;
+  background: linear-gradient(160deg, #b8cfe0 0%, #c8dae8 35%, #d8e4ef 70%, #e8eef5 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+.card-left :deep(.characters-container) {
+  transform: scale(0.6);
+}
+
+/* Right: Form */
+.card-right {
+  flex: 1;
+  min-width: 0;
+  padding: 36px 40px;
+}
+
+.logo {
+  display: block;
+  text-align: center;
+  font-family: 'ZCOOL XiaoWei', -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif;
+  font-size: 36px;
+  font-weight: 400;
+  color: var(--text-primary);
+  text-decoration: none;
+  margin-bottom: 12px;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+}
+
+.form-header { text-align: center; margin-bottom: 28px; }
+.form-header h1 { font-size: 22px; font-weight: 700; color: var(--text-primary); margin: 0 0 4px; letter-spacing: -0.02em; }
+.form-header p { font-size: 14px; color: var(--text-secondary); margin: 0; }
+
+.form-body { display: flex; flex-direction: column; gap: 18px; }
+
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 14px; font-weight: 500; color: var(--text-primary); }
+.field :deep(.el-input__wrapper) {
+  height: 46px;
+  border-radius: 8px;
+  background: var(--bg-card);
+  border: 1px solid #1A1A1A;
+  box-shadow: none !important;
+}
+.field :deep(.el-input__wrapper:hover) { border-color: #555; }
+.field :deep(.el-input__wrapper.is-focus) { border-color: #1A1A1A; }
+.row :deep(.el-checkbox__inner) { border-color: #1A1A1A; }
+.row :deep(.el-checkbox__input.is-checked .el-checkbox__inner) { background-color: #1A1A1A; border-color: #1A1A1A; }
+.row :deep(.el-checkbox__input.is-indeterminate .el-checkbox__inner) { background-color: #1A1A1A; border-color: #1A1A1A; }
+
+.pwd-field { position: relative; }
+.pwd-toggle {
+  position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+  cursor: pointer; color: var(--text-disabled); z-index: 2;
+}
+.pwd-toggle:hover { color: var(--text-secondary); }
+
+.row { display: flex; justify-content: space-between; align-items: center; }
+.link { font-size: 13px; color: var(--text-secondary); text-decoration: none; }
+.link:hover { color: var(--text-primary); text-decoration: underline; }
+
+.toggle { text-align: center; font-size: 14px; color: var(--text-secondary); margin-top: 24px; }
+.toggle a { color: var(--text-primary); font-weight: 500; text-decoration: none; }
+.toggle a:hover { text-decoration: underline; }
+
+@media (max-width: 720px) {
+  .card-left { display: none; }
+  .card-right { padding: 32px 24px; }
+}
+</style>

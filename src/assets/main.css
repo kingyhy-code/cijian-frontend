@@ -1,0 +1,186 @@
+/* ========== 辞间 — 设计系统变量 ========== */
+:root {
+  /* 色彩 */
+  --bg-page: #f5f7fa;
+  --bg-card: #FFFFFF;
+  --text-primary: #1A1A1A;
+  --text-secondary: #6B6B6B;
+  --text-disabled: #B8B8B8;
+  --accent-amber: #1A1A1A;
+  --accent-bamboo: #6B8E6E;
+  --accent-rouge: #C27B7B;
+  --accent-rouge-bg: #FDF2F2;
+  --border-color: #E5E5E5;
+  --radius-sm: 2px;
+  --radius-md: 8px;
+
+  /* 排版 */
+  --font-sans: -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "SF Mono", "PingFang SC", "Noto Sans SC", monospace;
+  --text-base: 18px;
+  --leading-base: 1.8;
+  --leading-mono: 1.6;
+
+  /* 布局 */
+  --content-max: 680px;
+  --sidebar-width: 220px;
+}
+
+/* ========== 全局重置 ========== */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body, #app {
+  height: 100%;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-base);
+  color: var(--text-primary);
+  background: var(--bg-page);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html {
+  overflow-y: scroll;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+}
+
+a {
+  text-decoration: none;
+  color: inherit;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+/* ========== Element Plus 主题覆盖 ========== */
+:root {
+  --el-color-primary: #1A1A1A;
+  --el-color-primary-light-3: #4a4a4a;
+  --el-color-primary-light-5: #6b6b6b;
+  --el-color-primary-light-7: #9a9a9a;
+  --el-color-primary-light-8: #b8b8b8;
+  --el-color-primary-light-9: #d5d5d5;
+  --el-color-primary-dark-2: #000000;
+  --el-border-radius-base: 2px;
+  --el-border-radius-round: 8px;
+  --el-font-size-base: 16px;
+  --el-bg-color: #FFFFFF;
+  --el-bg-color-overlay: #FFFFFF;
+  --el-text-color-primary: #1A1A1A;
+  --el-text-color-regular: #1A1A1A;
+  --el-text-color-secondary: #6B6B6B;
+  --el-text-color-placeholder: #B8B8B8;
+  --el-border-color: #E5E5E5;
+  --el-border-color-light: #E5E5E5;
+  --el-border-color-lighter: #F0F0F0;
+  --el-fill-color-blank: #FFFFFF;
+  --el-input-bg-color: #FFFFFF;
+  --el-fill-color-light: #F5F5F5;
+  --el-disabled-bg-color: #FAFAFA;
+}
+
+/* ========== 滚动条 ========== */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #D0D0D0;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #A0A0A0;
+}
+
+/* ========== 基础按钮 ========== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--text-primary);
+  background: var(--bg-page);
+  color: var(--text-primary);
+  padding: 8px 24px;
+  font-size: 16px;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.btn:hover {
+  background: var(--text-primary);
+  color: var(--bg-page);
+}
+
+/* ========== 卡片 ========== */
+.card {
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  border-radius: var(--radius-md);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+/* ========== 阅读视图 ========== */
+.reading-view {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 48px 24px;
+}
+.reading-view p {
+  text-indent: 2em;
+  margin-bottom: 0.8em;
+}
+
+/* ========== 炼词窗墨滴动画 ========== */
+@keyframes ink-spread {
+  from { opacity: 0; transform: scale(0.95); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.ink-enter {
+  animation: ink-spread 150ms ease-out;
+}
+
+/* ========== 侧边栏分隔线 ========== */
+.sidebar-divider {
+  height: 1px;
+  background: var(--border-color);
+  margin: 16px 20px;
+}
+
+/* ========== 工具类 ========== */
+.text-center { text-align: center; }
+.text-right  { text-align: right; }
+.flex-center { display: flex; align-items: center; justify-content: center; }
+.mt-16 { margin-top: 16px; }
+.mb-16 { margin-bottom: 16px; }
+.font-serif { font-family: var(--font-sans); }
+
+/* ========== Element Plus 加载遮罩 ========== */
+.el-loading-mask { background: rgba(253, 252, 248, 0.75) !important; }
+
+/* ========== 移动端适配 ========== */
+@media (max-width: 768px) {
+  :root {
+    --text-base: 16px;
+    --sidebar-width: 0px;
+  }
+  .reading-view {
+    padding: 24px 16px;
+  }
+  .reading-view p {
+    text-indent: 1em;
+  }
+}
