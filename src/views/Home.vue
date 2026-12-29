@@ -214,7 +214,8 @@ const greeting = computed(() => {
 const currentStage = computed(() => {
   const p = plan.value
   if (!p || !p.currentItemId) return null
-  return p.items.find((i) => i.id === p.currentItemId) ?? null
+  // items 可能因后端版本差异缺失，缺失时按「没有当前阶段」处理，不能让首页崩掉
+  return (p.items ?? []).find((i) => i.id === p.currentItemId) ?? null
 })
 const progressPercent = computed(() => {
   const p = plan.value
