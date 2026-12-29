@@ -242,7 +242,8 @@ function readLastRead() {
 }
 
 async function loadFeed() {
-  if (works.value.length) return
+  // 作品列表接口需要登录；匿名访问会 401，被全局拦截器踢回登录页（首页就再也回不来）
+  if (!userStore.isLoggedIn || works.value.length) return
   try {
     const res = await listWorks({ pageNum: 1, pageSize: 3 })
     works.value = res.data?.records ?? []
@@ -257,7 +258,8 @@ async function loadStudy() {
 }
 
 async function loadBookCount() {
-  if (bookCount.value) return
+  // 同上：书库接口要登录，匿名时不能打
+  if (!userStore.isLoggedIn || bookCount.value) return
   try {
     const r = await getBookList({ page: 1, size: 1 })
     bookCount.value = r.data?.total ?? 0
