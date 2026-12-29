@@ -1,4 +1,5 @@
 import { get, post, put, del } from './request'
+import { mapAuthor, mapPage, type BackendAuthor } from './adapt'
 import type {
   WorkVO,
   WorkSimpleVO,
@@ -9,10 +10,79 @@ import type {
 } from '@/types'
 
 // ========== 作品 API ==========
+// 已对齐新后端单体（/api/post/*，契约 §8）；后端暂无的维度（话题/标签/草稿/关注流/名家流）
+// 保留旧路径——由 mock 适配器接管演示，后端模块就绪后逐个切真实接口。
 
-/** 发布作品 */
+/** 新后端 PostListVO → 旧 WorkSimpleVO（页面类型零改动） */
+function mapPostSimple(vo: any): WorkSimpleVO {
+  return {
+    id: vo.id,
+    title: vo.title,
+    summary: vo.summary ?? null,
+    contentPreview: vo.summary ?? null,
+    coverUrl: null,
+    isInspiration: 0,
+    isMasterpiece: 0,
+    source: vo.source,
+    originalAuthor: null,
+    country: null,
+    viewCount: vo.viewCount ?? 0,
+    likeCount: vo.likeCount ?? 0,
+    commentCount: vo.commentCount ?? 0,
+    collectCount: 0,
+    inspirationRefCount: 0,
+    publishedAt: vo.createdAt ?? null,
+    updatedAt: null,
+    author: mapAuthor(vo.author as BackendAuthor),
+  }
+}
+
+/** 发布作品（后端 PublishDTO 只收 title/content/type；summary 由后端截断，话题标签暂无） */
 export function publishWork(data: WorkPublishRequest) {
-  return post<number>('/work', data)
+  return post<number>('/api/post/publish', { title: data.title, content: data.content })
+}
+
+/** 作品列表：后端暂无 feedType/topic/tag 维度，带筛选的查询走旧路径（mock） */
+export function listWorks(params: WorkListQuery) {
+  const hasOldFilter = !!(params.topicId || params.tagName || (params.feedType && params.feedType !== 'newest'))
+  if (hasOldFilter) {
+    return get<PageResult<WorkSimpleVO>>('/work/list', params as Record<string, unknown>)
+  }
+  return get<{ records: any[]; total: number; page: number; size: number }>('/api/post/list', {
+    page: params.pageNum ?? 1,
+    size: params.pageSize ?? 10,
+  }).then((res) => ({ ...res, data: mapPage(res.data, mapPostSimple) }))
+}
+
+/** 获取作品详情（真实接口含全文 + liked/favorited/followed 状态） */
+export function getWorkById(id: number) {
+  return get<any>(`/api/post/${id}`).then((res) => {
+    const vo = res.data
+    const mapped: WorkVO = vo ? {
+      ...mapPostSimple(vo),
+      summary: null,
+      content: vo.content ?? '',
+      contentType: 1,
+      coverUrl: null,
+      isInspiration: 0,
+      isMasterpiece: 0,
+      originalAuthor: null,
+      country: null,
+      inspirationFrom: null,
+      topicId: null,
+      topicName: null,
+      collectCount: 0,
+      inspirationRefCount: 0,
+      status: 1,
+      publishedAt: vo.createdAt ?? null,
+      createdAt: vo.createdAt ?? '',
+      updatedAt: vo.createdAt ?? '',
+      liked: !!vo.liked,
+      favorited: !!vo.favorited,
+      followed: !!vo.followed,
+    } : null as unknown as WorkVO
+    return { ...res, data: mapped }
+  })
 }
 
 /** 编辑作品 */
@@ -23,16 +93,6 @@ export function updateWork(id: number, data: WorkPublishRequest) {
 /** 删除作品 */
 export function deleteWork(id: number) {
   return del(`/work/${id}`)
-}
-
-/** 获取作品详情 */
-export function getWorkById(id: number) {
-  return get<WorkVO>(`/work/${id}`)
-}
-
-/** 作品列表 */
-export function listWorks(params: WorkListQuery) {
-  return get<PageResult<WorkSimpleVO>>('/work/list', params as Record<string, unknown>)
 }
 
 /** 关注流 */

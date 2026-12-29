@@ -16,15 +16,15 @@
 
         <div class="form-header">
           <h1>创建账号</h1>
-          <p>{{ registered ? '请输入发送到邮箱的6位验证码' : '加入辞间，开启创作之旅' }}</p>
+          <p>加入辞间，开启创作之旅</p>
         </div>
 
-        <el-form v-if="!registered" ref="formRef" :model="form" :rules="rules" @submit.prevent="handleRegister" class="form-body">
+        <el-form ref="formRef" :model="form" :rules="rules" @submit.prevent="handleRegister" class="form-body">
           <div class="field">
-            <label>昵称</label>
+            <label>用户名</label>
             <el-input
-              v-model="form.nickname"
-              placeholder="给自己起个名字"
+              v-model="form.username"
+              placeholder="登录用的账号名"
               size="large"
               @focus="isFocused = true"
               @blur="isFocused = false"
@@ -32,10 +32,10 @@
           </div>
 
           <div class="field">
-            <label>邮箱</label>
+            <label>昵称（可选）</label>
             <el-input
-              v-model="form.email"
-              placeholder="you@example.com"
+              v-model="form.nickname"
+              placeholder="给自己起个名字"
               size="large"
               @focus="isFocused = true"
               @blur="isFocused = false"
@@ -66,20 +66,6 @@
           />
         </el-form>
 
-        <!-- 邮箱验证 -->
-        <div v-if="registered" class="verify-box">
-          <p class="verify-hint">验证码已发送到 <strong>{{ form.email }}</strong></p>
-          <el-input v-model="verifyCode" placeholder="6位验证码" size="large" maxlength="6" class="verify-input" />
-          <InteractiveHoverButton
-            type="button"
-            :text="verifying ? '验证中...' : '验证邮箱'"
-            :loading="verifying"
-            block
-            size="lg"
-            @click="handleVerify"
-          />
-        </div>
-
         <p class="toggle">已有账号？<router-link to="/login">立即登录</router-link></p>
       </div>
     </div>
@@ -89,37 +75,31 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { useUserStore } from '@/stores/user'
 import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import { View, Hide } from '@element-plus/icons-vue'
-import { register as registerApi, verifyEmail } from '@/api/user'
+import { register as registerApi } from '@/api/user'
 import AnimatedCharacters from '@/components/AnimatedCharacters.vue'
 import InteractiveHoverButton from '@/components/InteractiveHoverButton.vue'
 
 const router = useRouter()
-const userStore = useUserStore()
 const loading = ref(false)
-const verifying = ref(false)
-const registered = ref(false)
-const verifyCode = ref('')
 const formRef = ref<FormInstance>()
 const showPwd = ref(false)
 const isFocused = ref(false)
-const form = reactive({ nickname: '', email: '', password: '' })
+const form = reactive({ username: '', nickname: '', password: '' })
 
 const rules: FormRules = {
-  nickname: [
-    { required: true, message: '请输入昵称', trigger: 'blur' },
-    { min: 1, max: 50, message: '1-50个字符', trigger: 'blur' },
+  username: [
+    { required: true, message: '请输入用户名', trigger: 'blur' },
+    { min: 2, max: 32, message: '2-32个字符', trigger: 'blur' },
   ],
-  email: [
-    { required: true, message: '请输入邮箱', trigger: 'blur' },
-    { type: 'email', message: '邮箱格式不正确', trigger: 'blur' },
+  nickname: [
+    { min: 1, max: 50, message: '1-50个字符', trigger: 'blur' },
   ],
   password: [
     { required: true, message: '请输入密码', trigger: 'blur' },
-    { min: 6, max: 32, message: '6-32位', trigger: 'blur' },
+    { min: 6, max: 64, message: '长度需在 6~64 之间', trigger: 'blur' },
   ],
 }
 
@@ -128,22 +108,10 @@ async function handleRegister() {
   if (!valid) return
   loading.value = true
   try {
-    await registerApi({ nickname: form.nickname, email: form.email, password: form.password })
-    registered.value = true
-  } catch {} finally { loading.value = false }
-}
-
-async function handleVerify() {
-  if (!/^\d{6}$/.test(verifyCode.value)) {
-    ElMessage.warning('请输入6位数字验证码')
-    return
-  }
-  verifying.value = true
-  try {
-    await verifyEmail(verifyCode.value)
-    ElMessage.success('邮箱验证成功，请登录')
+    await registerApi({ username: form.username, nickname: form.nickname || undefined, password: form.password })
+    ElMessage.success('注册成功，请登录')
     router.push('/login')
-  } catch {} finally { verifying.value = false }
+  } catch {} finally { loading.value = false }
 }
 </script>
 
@@ -228,10 +196,6 @@ async function handleVerify() {
   cursor: pointer; color: var(--text-disabled); z-index: 2;
 }
 .pwd-toggle:hover { color: var(--text-secondary); }
-
-.verify-box { display: flex; flex-direction: column; gap: 14px; }
-.verify-hint { font-size: 14px; color: var(--text-secondary); text-align: center; }
-.verify-input { width: 100%; }
 
 .toggle { text-align: center; font-size: 14px; color: var(--text-secondary); margin-top: 24px; }
 .toggle a { color: var(--text-primary); font-weight: 500; text-decoration: none; }

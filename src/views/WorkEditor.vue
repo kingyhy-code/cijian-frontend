@@ -6,6 +6,7 @@
         <header class="panel-topbar">
           <span class="icon-btn" title="返回" @click="handleCancel"><el-icon :size="18"><Back /></el-icon></span>
           <div class="panel-topbar-right">
+            <el-button size="small" text @click="openVersions" class="draft-btn">历史版本</el-button>
             <el-button size="small" text @click="saveAsDraft" :loading="draftSaving" class="draft-btn">保存草稿</el-button>
             <span class="word-count">{{ charCount }} 字</span>
             <span class="icon-btn primary" title="下一步" @click="handleNext"><el-icon :size="18"><Right /></el-icon></span>
@@ -25,20 +26,16 @@
 
       <!-- ═══ 右侧：统一侧边栏 ═══ -->
       <aside class="panel panel--sidebar" :class="{ open: sidebarOpen }">
-        <!-- tab 栏 -->
+        <!-- 面板头 -->
         <div class="coach-tabs">
-          <span class="coach-tab" :class="{ active: activeTab === 'correction' }" @click="activeTab = 'correction'">
+          <span class="coach-tab active">
   <el-icon :size="15"><Edit /></el-icon>纠错<span v-if="corrections.length" class="coach-tab-badge">{{ corrections.length }}</span>
-          </span>
-          <span class="coach-tab" :class="{ active: activeTab === 'evaluate' }" @click="activeTab = 'evaluate'"><el-icon :size="15"><DataAnalysis /></el-icon>评估</span>
-          <span class="coach-tab coach-tab--ai" :class="{ active: activeTab === 'chat' }" @click="activeTab = 'chat'">
-            <img src="/ai-mascot.png" class="coach-ai-logo" alt="AI" />
           </span>
           <span class="coach-tab-close" @click="sidebarOpen = false"><el-icon :size="18"><Close /></el-icon></span>
         </div>
 
         <!-- 纠错面板 -->
-        <div class="coach-panel" v-if="activeTab === 'correction'">
+        <div class="coach-panel">
           <div v-if="!correctionOpen" class="coach-panel-off">实时纠错已关闭，<span class="coach-link" @click="correctionOpen = true">开启</span></div>
           <template v-else>
             <div class="corr-list">
@@ -58,67 +55,6 @@
               <div class="corr-empty" v-if="analyzing"><span class="status-dot checking"></span> 分析中...</div>
             </div>
           </template>
-        </div>
-
-        <!-- 评估面板 -->
-        <div class="coach-panel" v-if="activeTab === 'evaluate'">
-          <div class="goals-row">
-            <span class="goals-toggle" @click="showGoals = !showGoals">目标 {{ showGoals ? '▲' : '▼' }}</span>
-          </div>
-          <div class="goals-panel" v-if="showGoals">
-            <div class="goal-row">
-              <label>目标字数</label>
-              <el-input-number v-model="goalWordCount" :min="100" :max="50000" :step="100" size="small" controls-position="right" style="width:100%" />
-            </div>
-            <div class="goal-row">
-              <label>风格</label>
-              <el-select v-model="goalStyle" size="small" style="width:100%" clearable placeholder="选填">
-                <el-option label="现代白话" value="modern" />
-                <el-option label="古风" value="classical" />
-                <el-option label="海明威式" value="minimalist" />
-                <el-option label="张爱玲式" value="lyrical" />
-                <el-option label="鲁迅式" value="sharp" />
-              </el-select>
-            </div>
-            <div class="goal-progress"><span>{{ charCount }} / {{ goalWordCount }} 字</span><span>{{ goalPercent }}%</span></div>
-            <div class="goal-minibar"><div class="goal-minibar-fill" :style="{ width: goalPercent + '%' }" /></div>
-          </div>
-          <div class="eval-body">
-            <div class="eval-overall" :class="{ empty: !evalResult }">
-              <div class="score-ring" :class="evalResult ? scoreClass(overallScore) : 'empty'">
-                <span class="score-num">{{ evalResult ? overallScore : '—' }}</span>
-                <span class="score-label">{{ evalResult ? '总分' : '待评估' }}</span>
-              </div>
-            </div>
-            <div class="eval-breakdown" v-if="evalResult">
-              <div v-for="d in evalResult.dimensions" :key="d.name" class="eval-dim">
-                <div class="eval-dim-head"><span>{{ d.name }}</span><span class="eval-dim-score" :class="scoreClass(d.score)">{{ d.score }}</span></div>
-                <div class="eval-dim-bar"><div class="eval-dim-fill" :style="{ width: d.score + '%' }" :class="scoreClass(d.score)" /></div>
-                <div class="eval-dim-comment">{{ d.comment }}</div>
-                <div class="eval-dim-suggestion" v-if="d.suggestion">{{ d.suggestion }}</div>
-              </div>
-              <div class="eval-note" v-if="evalResult.highlight"><span class="eval-note-icon">▲</span> {{ evalResult.highlight }}</div>
-              <div class="eval-note eval-note--imp" v-if="evalResult.improvement"><span class="eval-note-icon">◆</span> {{ evalResult.improvement }}</div>
-            </div>
-            <el-button :loading="evalLoading" :disabled="!form.content.trim()" @click="evaluateCurrent" class="eval-btn">评估全文</el-button>
-          </div>
-        </div>
-
-        <!-- AI 对话面板 -->
-        <div class="coach-panel coach-panel--chat" v-if="activeTab === 'chat'">
-          <div class="coach-chat-msgs" ref="chatMsgListRef">
-            <div v-if="!chatMessages.length && !chatLoading" class="coach-empty">
-              <TeacherMascot variant="coach" size="small" speech="写作遇到问题了吗？帮你看看结构、打磨句子、突破瓶颈~" />
-            </div>
-            <div v-for="(m, i) in chatMessages" :key="i" class="coach-msg" :class="m.role">
-              <div class="coach-msg-content">{{ m.content }}</div>
-            </div>
-            <div v-if="chatLoading" class="coach-msg assistant"><div class="coach-msg-content typing">...</div></div>
-          </div>
-          <div class="coach-chat-input">
-            <el-input v-model="chatInput" placeholder="输入消息..." size="small" @keyup.enter="sendChat" :disabled="chatLoading" />
-            <el-button size="small" type="primary" :loading="chatLoading" @click="sendChat">发送</el-button>
-          </div>
         </div>
       </aside>
     </div>
@@ -158,42 +94,124 @@
   </div>
 
   <!-- 右下角浮动绵羊 -->
-  <div class="coach-fab" @click="openSidebar('chat')" v-if="!sidebarOpen" title="打开写作助手">
+  <div class="coach-fab" @click="openSidebar" v-if="!sidebarOpen" title="打开写作助手">
     <img src="/ai-mascot.png" class="coach-fab-img" alt="写作助手" />
   </div>
+
+  <!-- 草稿历史版本抽屉：第一稿 → 批注 → 第二稿 → 对比进步 -->
+  <el-drawer v-model="versionsOpen" title="历史版本" size="560px">
+    <div class="ver-toolbar">
+      <el-button size="small" :loading="versionsLoading" @click="loadVersions">刷新</el-button>
+      <el-button size="small" type="primary" plain :disabled="!selectedVersion" @click="toggleCompare">
+        {{ compareOn ? '取消对比' : '与当前对比' }}
+      </el-button>
+    </div>
+    <div v-if="!versions.length && !versionsLoading" class="ver-empty">
+      暂无历史版本，点击「保存草稿」生成第 1 版
+    </div>
+    <div
+      v-for="v in versions"
+      :key="v.id"
+      class="ver-row"
+      :class="{ active: selectedVersion?.id === v.id }"
+      @click="selectVersion(v)"
+    >
+      <div class="ver-head">
+        <span class="ver-no">第 {{ v.version }} 版</span>
+        <span class="ver-time">{{ formatDate(v.createdAt) }}</span>
+        <span class="ver-chars">{{ charCountOf(v.content) }} 字</span>
+      </div>
+      <div class="ver-preview">{{ v.content.slice(0, 60) }}{{ v.content.length > 60 ? '…' : '' }}</div>
+    </div>
+
+    <template v-if="selectedVersion && !compareOn">
+      <div class="ver-detail-head">
+        <span>第 {{ selectedVersion.version }} 版全文</span>
+        <el-button size="small" type="primary" plain @click="restoreVersion(selectedVersion)">恢复到编辑区</el-button>
+      </div>
+      <div class="ver-detail-body">{{ selectedVersion.content }}</div>
+    </template>
+
+    <template v-if="selectedVersion && compareOn">
+      <div class="ver-compare-delta">字数变化：第 {{ selectedVersion.version }} 版 {{ charCountOf(selectedVersion.content) }} 字 → 当前 {{ charCount }} 字（{{ deltaText }}）</div>
+      <div class="ver-compare">
+        <div class="ver-compare-col">
+          <div class="ver-compare-title">第 {{ selectedVersion.version }} 版</div>
+          <div class="ver-compare-body">{{ selectedVersion.content }}</div>
+        </div>
+        <div class="ver-compare-col">
+          <div class="ver-compare-title">当前编辑区</div>
+          <div class="ver-compare-body">{{ form.content || '（当前为空）' }}</div>
+        </div>
+      </div>
+    </template>
+  </el-drawer>
 
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getWorkById, saveDraft } from '@/api/content'
-import { analyzeCoach, inspireCoach, polishCoach, evaluateCoach, coachChat } from '@/api/ai'
+import { getWorkById } from '@/api/content'
+import { saveDraftVersion, listDraftVersions, type WritingDraft } from '@/api/draft'
+import { analyzeCoach, inspireCoach, polishCoach } from '@/api/ai'
 import { useEditorStore } from '@/stores/editor'
+import { formatDate } from '@/utils/date'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Close, Back, Right, Edit, DataAnalysis } from '@element-plus/icons-vue'
-import TeacherMascot from '@/components/TeacherMascot.vue'
+import { Close, Back, Right, Edit } from '@element-plus/icons-vue'
 import type { SuggestionItem } from '@/types'
 
 const route = useRoute(); const router = useRouter(); const editorStore = useEditorStore()
 const isEdit = !!route.params.id; const workId = Number(route.params.id) || 0
 const form = reactive({ title: '', content: '' })
-const draftId = ref<number | null>(null)
 const draftSaving = ref(false)
 
+/** 保存草稿 = 追加新版本（后端按 用户+标题 递增 version，旧版本不可变） */
 async function saveAsDraft() {
   if (draftSaving.value) return
+  if (!form.content.trim()) { ElMessage.warning('正文为空，无法保存'); return }
   draftSaving.value = true
   try {
-    const r = await saveDraft({
-      id: draftId.value,
-      title: form.title,
-      content: form.content,
-    })
-    draftId.value = r.data ?? null
-    ElMessage.success('草稿已保存')
-  } catch { ElMessage.error('保存失败') }
+    const r = await saveDraftVersion({ title: form.title, content: form.content })
+    const v = r.data
+    ElMessage.success(`已保存为第 ${v?.version ?? 1} 版`)
+    if (versionsOpen.value) loadVersions()
+  } catch (e: any) { ElMessage.error(e?.message || '保存失败') }
   finally { draftSaving.value = false }
+}
+
+// ═══ 历史版本（第一稿 → 批注 → 第二稿 → 对比进步） ═══
+const versionsOpen = ref(false)
+const versionsLoading = ref(false)
+const versions = ref<WritingDraft[]>([])
+const selectedVersion = ref<WritingDraft | null>(null)
+const compareOn = ref(false)
+function charCountOf(s: string) { return (s || '').replace(/\s/g, '').length }
+const deltaText = computed(() => {
+  if (!selectedVersion.value) return ''
+  const delta = charCount.value - charCountOf(selectedVersion.value.content)
+  return `${delta >= 0 ? '+' : ''}${delta} 字`
+})
+async function openVersions() {
+  versionsOpen.value = true
+  selectedVersion.value = null
+  compareOn.value = false
+  await loadVersions()
+}
+async function loadVersions() {
+  versionsLoading.value = true
+  try {
+    const r = await listDraftVersions(form.title.trim() || '未命名草稿')
+    versions.value = r.data || []
+  } catch { versions.value = [] }
+  finally { versionsLoading.value = false }
+}
+function selectVersion(v: WritingDraft) { selectedVersion.value = v; compareOn.value = false }
+function toggleCompare() { if (selectedVersion.value) compareOn.value = !compareOn.value }
+function restoreVersion(v: WritingDraft) {
+  form.content = v.content
+  ElMessage.success(`已恢复第 ${v.version} 版到编辑区（再次保存将生成新版本）`)
+  versionsOpen.value = false
 }
 
 const charCount = computed(() => form.content.replace(/\s/g, '').length)
@@ -201,39 +219,8 @@ const correctionOpen = ref(true)
 
 // ═══ 侧边栏 ═══
 const sidebarOpen = ref(false)
-const activeTab = ref<'correction' | 'evaluate' | 'chat'>('correction')
-function openSidebar(tab: 'correction' | 'evaluate' | 'chat') {
-  activeTab.value = tab
+function openSidebar() {
   sidebarOpen.value = true
-}
-
-// ═══ AI 对话框 ═══
-const chatMessages = ref<{ role: string; content: string }[]>([])
-const chatInput = ref('')
-const chatLoading = ref(false)
-const chatMsgListRef = ref<HTMLElement | null>(null)
-
-async function sendChat() {
-  const text = chatInput.value.trim()
-  if (!text || chatLoading.value) return
-  chatInput.value = ''
-  chatMessages.value.push({ role: 'user', content: text })
-  chatLoading.value = true
-  scrollChatList()
-  try {
-    const r = await coachChat({
-      workContent: form.content,
-      message: text,
-      history: chatMessages.value.slice(0, -1).map(m => ({ role: m.role, content: m.content })),
-    })
-    chatMessages.value.push({ role: 'assistant', content: r.data?.reply || '' })
-  } catch { ElMessage.error('对话失败') } finally { chatLoading.value = false; scrollChatList() }
-}
-
-function scrollChatList() {
-  setTimeout(() => {
-    if (chatMsgListRef.value) chatMsgListRef.value.scrollTop = chatMsgListRef.value.scrollHeight
-  }, 50)
 }
 
 // ═══ 实时纠正 ═══
@@ -284,36 +271,6 @@ function scrollToIssue(pos: number) {
   ta.focus(); ta.setSelectionRange(pos, pos)
 }
 
-// ═══ 评估 ═══
-const evalLoading = ref(false)
-const evalResult = ref<any>(null)
-const overallScore = computed(() => {
-  if (!evalResult.value?.dimensions?.length) return 0
-  const sum = evalResult.value.dimensions.reduce((a: number, d: any) => a + d.score, 0)
-  return Math.round(sum / evalResult.value.dimensions.length)
-})
-
-async function evaluateCurrent() {
-  if (!form.content.trim()) return
-  evalLoading.value = true; evalResult.value = null
-  try {
-    const r = await evaluateCoach(form.content)
-    evalResult.value = r.data
-  } catch { ElMessage.error('评估失败') } finally { evalLoading.value = false }
-}
-
-function scoreClass(s: number) {
-  if (s >= 80) return 'high'
-  if (s >= 60) return 'mid'
-  return 'low'
-}
-
-// ═══ 写作目标（折叠在评估面板内） ═══
-const showGoals = ref(false)
-const goalWordCount = ref(1000)
-const goalStyle = ref('')
-const goalPercent = computed(() => Math.min(100, Math.round((charCount.value / goalWordCount.value) * 100)))
-
 // ═══ 右键菜单 ═══
 const ctxMenu = reactive({ visible: false, x: 0, y: 0, hasSelection: false, text: '' })
 const floatInput = reactive({ visible: false, x: 0, y: 0, label: '', prompt: '', rows: 2, polishLevel: '' as string })
@@ -341,8 +298,15 @@ async function doContinue() {
     let output = r.data?.results?.[0]?.content || ''
     const ctxEnd = ctx.slice(-20); const idx = output.indexOf(ctxEnd)
     if (idx !== -1) output = output.slice(idx + ctxEnd.length)
-    if (output.trim()) { insertAtCursor(output.trim()); ElMessage.success('已续写') }
-    else ElMessage.warning('未生成内容')
+    if (!output.trim()) { ElMessage.warning('未生成内容'); return }
+    // AI 生成内容显著标注（开题"帮而不代"）：插入前强制确认
+    floatLoading.value = false
+    try {
+      await ElMessageBox.confirm('以下内容为 AI 生成，仅供创作参考，请修改后再使用。', 'AI 生成内容', { confirmButtonText: '插入正文', cancelButtonText: '放弃', type: 'warning' })
+    } catch { return }
+    floatLoading.value = true
+    insertAtCursor(output.trim())
+    ElMessage.success('已续写（AI 生成）')
   } catch { ElMessage.error('续写失败') } finally { floatLoading.value = false }
 }
 function showFloatInput(label: string, context: string, level = '') {
@@ -362,7 +326,16 @@ async function submitFloatInput() {
       const r = await inspireCoach(prompt, form.content, '')
       output = r.data?.results?.[0]?.content || ''
     }
-    if (output) { insertAtCursor(output); ElMessage.success('已生成') } else ElMessage.warning('未生成内容')
+    if (!output) { ElMessage.warning('未生成内容'); return }
+    // AI 生成内容显著标注（开题"帮而不代"）：替换/插入前强制确认
+    floatLoading.value = false
+    floatInput.visible = false
+    try {
+      await ElMessageBox.confirm('以下内容为 AI 生成，仅供创作参考，请修改后再使用。', 'AI 生成内容', { confirmButtonText: floatInput.polishLevel ? '替换选中文本' : '插入正文', cancelButtonText: '放弃', type: 'warning' })
+    } catch { return }
+    floatLoading.value = true
+    insertAtCursor(output)
+    ElMessage.success('已生成（AI 生成）')
   } catch { ElMessage.error('生成失败') } finally { floatLoading.value = false; floatInput.visible = false }
 }
 function insertAtCursor(text: string) {
@@ -619,4 +592,32 @@ function handleNext() {
 .coach-chat-input .el-input { flex: 1; }
 .coach-chat-input :deep(.el-input__inner) { border-radius: 10px; height: 40px; font-size: 15px; }
 .coach-chat-input :deep(.el-button) { height: 40px; padding: 0 20px; font-size: 14px; }
+
+/* ── 历史版本抽屉 ── */
+.ver-toolbar { display: flex; gap: 8px; margin-bottom: 12px; }
+.ver-empty { padding: 32px 0; text-align: center; color: var(--text-disabled); font-size: 13px; }
+.ver-row {
+  padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 8px;
+  margin-bottom: 8px; cursor: pointer; transition: all 0.15s;
+}
+.ver-row:hover { border-color: var(--text-secondary); }
+.ver-row.active { border-color: var(--text-primary); background: rgba(0,0,0,0.02); }
+.ver-head { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.ver-no { font-weight: 600; color: var(--text-primary); }
+.ver-time { color: var(--text-disabled); font-size: 12px; }
+.ver-chars { margin-left: auto; color: var(--text-disabled); font-size: 12px; }
+.ver-preview { margin-top: 4px; font-size: 12px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ver-detail-head { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 8px; font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.ver-detail-body {
+  padding: 12px; border-radius: 8px; background: var(--bg-page); font-size: 13px; line-height: 1.8;
+  color: var(--text-secondary); white-space: pre-wrap; word-break: break-word; max-height: 40vh; overflow-y: auto;
+}
+.ver-compare-delta { margin: 14px 0 8px; font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.ver-compare { display: flex; gap: 10px; }
+.ver-compare-col { flex: 1; min-width: 0; }
+.ver-compare-title { font-size: 12px; color: var(--text-disabled); margin-bottom: 4px; }
+.ver-compare-body {
+  padding: 10px; border-radius: 8px; background: var(--bg-page); font-size: 12px; line-height: 1.8;
+  color: var(--text-secondary); white-space: pre-wrap; word-break: break-word; max-height: 42vh; overflow-y: auto;
+}
 </style>

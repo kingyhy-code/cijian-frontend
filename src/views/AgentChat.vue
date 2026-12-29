@@ -8,11 +8,6 @@
           <div class="user-name">{{ userStore.isLoggedIn ? userStore.userInfo?.nickname : '辞间学员' }}</div>
           <div class="user-stats-row">
             <span class="user-stat">⭐ {{ profile.level || '初级' }}</span>
-            <span class="user-stat" v-if="profile.learning_days">📅 {{ profile.learning_days }}天</span>
-            <span class="user-stat" v-if="profile.cumulative_words">{{ formatWords(profile.cumulative_words) }}字</span>
-          </div>
-          <div class="user-badges" v-if="profile.badges?.filter(b => b.earned).length">
-            <span v-for="b in profile.badges.filter(b => b.earned)" :key="b.id" :title="b.desc" class="badge-icon">{{ b.icon }}</span>
           </div>
         </div>
       </div>
@@ -20,6 +15,7 @@
       <div class="divider" />
 
       <span class="review-btn" @click="openReview">📄 文档批改</span>
+      <span class="review-btn" @click="$router.push('/study')">📈 学习档案</span>
 
       <div class="divider" />
 
@@ -38,7 +34,7 @@
             >
               <span class="step-check">☐</span>
               <span class="step-check done">☑</span>
-              <span class="step-text">{{ t.step_number }}. {{ t.topic }}</span>
+              <span class="step-text">{{ t.topic }}</span>
             </div>
           </div>
         </template>
@@ -83,8 +79,8 @@
             <div class="stat-lbl">练习次数</div>
           </div>
           <div class="stat-item">
-            <div class="stat-val">{{ summary.overall_accuracy || 0 }}%</div>
-            <div class="stat-lbl">正确率</div>
+            <div class="stat-val">{{ summary.overall_accuracy || '—' }}</div>
+            <div class="stat-lbl">最新综合分</div>
           </div>
         </div>
         <div class="skill-mini" v-if="summary.skill_scores">
@@ -105,6 +101,20 @@
         <div class="chat-head">
           <img src="/ai-mascot.png" class="chat-head-avatar" alt="教练" />
           <span>辞间教练</span>
+        </div>
+
+        <!-- 教学阶段条：诊断 → 讲解 → 练习 → 批改 → 重写（会话状态 stage，决定教练本轮问什么、给什么） -->
+        <div class="stage-strip">
+          <span class="stage-strip-label">教学阶段</span>
+          <span
+            v-for="(s, i) in STAGES"
+            :key="s.key"
+            class="stage-pill"
+            :class="{ active: stage === s.key }"
+            :title="s.desc"
+            @click="switchStage(s.key)"
+          >{{ i + 1 }}·{{ s.label }}</span>
+          <span class="stage-desc">{{ currentStageDesc }}</span>
         </div>
 
         <!-- 写作模式：对话区变成写作区 -->
@@ -134,8 +144,8 @@
           </div>
           <div v-if="!reviewResult" class="review-upload">
             <label class="review-drop">
-              <input type="file" accept=".docx" @change="handleFile" hidden />
-              <span v-if="!reviewFile">点击选择 .docx 文件</span>
+              <input type="file" accept=".txt,.docx,.pdf" @change="handleFile" hidden />
+              <span v-if="!reviewFile">点击选择 txt / docx / pdf 文件（≤5MB）</span>
               <span v-else>{{ reviewFile.name }}</span>
             </label>
             <el-button v-if="reviewFile" type="primary" size="small" :loading="reviewLoading" @click="startReview">开始批改</el-button>
@@ -183,7 +193,11 @@
             <p>告诉我你想学什么，我来为你制定学习计划</p>
             <p>发一段文字给我，我帮你诊断问题</p>
           </div>
-          <div v-if="loading" class="msg"><img src="/ai-mascot.png" class="msg-avatar" alt="教练" /><span class="thinking">思考中...</span></div>
+          <div v-if="loading" class="msg">
+            <img src="/ai-mascot.png" class="msg-avatar" alt="教练" />
+            <span v-if="streaming" class="msg-bubble" v-html="renderMd(streaming)" />
+            <span v-else class="thinking">思考中...</span>
+          </div>
         </div>
 
         <div class="chat-input">
@@ -206,8 +220,8 @@
         <!-- 上传区 -->
         <div v-if="!reviewResult" class="review-upload">
           <label class="review-drop">
-            <input type="file" accept=".docx" @change="handleFile" hidden />
-            <span v-if="!reviewFile">点击选择 .docx 文件</span>
+            <input type="file" accept=".txt,.docx,.pdf" @change="handleFile" hidden />
+            <span v-if="!reviewFile">点击选择 txt / docx / pdf 文件（≤5MB）</span>
             <span v-else>{{ reviewFile.name }}</span>
           </label>
           <el-button v-if="reviewFile" type="primary" :loading="reviewLoading" @click="startReview">
@@ -233,22 +247,83 @@
 <script setup lang="ts">
 import { ref, reactive, computed, nextTick, onMounted, onActivated } from 'vue'
 import { ElMessage } from 'element-plus'
-import { agentChat, getAgentHistory, reviewDocument as reviewDocApi, getExercises, submitExercise } from '@/api/ai'
-import { getUserTasks, getProgressSummary, getAgentProfile, type TaskItem, type ProgressSummary, type AgentProfile, type Badge } from '@/api/agent'
-import type { AgentChatResponse } from '@/types'
+import { getStudyPlan, completePlanItem, getAssessments, getStudyProfile, getDiagnosisList, getDiagnosisDetail, type StudyPlan, type Assessment, type DiagnosisReport } from '@/api/study'
+import { chatStream, submitAiTask, pollTask, submitCorrectFile, createConversation, getConversation, updateConversationStage } from '@/api/agent'
 import { useUserStore } from '@/stores/user'
 
 const userStore = useUserStore()
 
 // ── 会话持久化 ──
+// conversationId 是后端真实会话 id（POST /api/agent/conversation 创建），
+// 本地缓存用于刷新后恢复；记忆窗口与业务历史均落库（chat_memory_message / conversation_message）。
 const uid = computed(() => 'u_' + userStore.userInfo?.id)
-const sessionKey = computed(() => `cijian_chat_session_${uid.value}`)
+const convKey = computed(() => `cijian_agent_conv_${uid.value}`)
+const chatKey = computed(() => `cijian_agent_chat_${uid.value}`)
+
+// ── 教学阶段（会话状态机：诊断→讲解→练习→批改→重写） ──
+const STAGES = [
+  { key: 'diagnose', label: '诊断', desc: '先判断卡在哪（审题/立意/结构/开头/语言）' },
+  { key: 'explain', label: '讲解', desc: '给可操作的破题/立意/结构/开头方法 + 小示范' },
+  { key: 'practice', label: '练习', desc: '给一个 5~10 分钟的小练习，等学员提交' },
+  { key: 'review', label: '批改', desc: '对照要求逐条评，指出具体句子或结构问题' },
+  { key: 'rewrite', label: '重写', desc: '引导学员按意见自己重写，只做追问与提示' },
+]
+const stage = ref('diagnose')
+const currentStageDesc = computed(() => STAGES.find(s => s.key === stage.value)?.desc || '')
 
 const input = ref('')
 const loading = ref(false)
 const chat = ref<{ role: string; content: string }[]>([])
 const chatBox = ref<HTMLElement>()
-const sessionId = ref<string | null>(null)
+const conversationId = ref<number | null>(null)
+/** 流式生成中的回复（SSE 增量拼接） */
+const streaming = ref('')
+
+/** 取/创建真实会话 id 并持久化（同一会话多轮传同一 id 延续上下文与教学阶段） */
+async function ensureConversationId(): Promise<number> {
+  if (conversationId.value) return conversationId.value
+  const r = await createConversation()
+  const id = Number(r.data)
+  conversationId.value = id
+  localStorage.setItem(convKey.value, String(id))
+  return id
+}
+
+/** 恢复本地缓存的会话（校验是否仍存在并同步阶段）；失效则丢弃，由后续 ensureConversationId 重建 */
+async function initConversation() {
+  const savedConv = Number(localStorage.getItem(convKey.value) || 0)
+  if (savedConv) {
+    try {
+      const r = await getConversation(savedConv)
+      if (r.data?.id) {
+        conversationId.value = r.data.id
+        stage.value = r.data.stage || 'diagnose'
+        return
+      }
+    } catch { /* 会话不存在/不属于当前用户，下面重建 */ }
+    localStorage.removeItem(convKey.value)
+  }
+  conversationId.value = null
+  stage.value = 'diagnose'
+}
+
+/** 切换教学阶段（显式状态控制：阶段决定教练本轮问什么、给什么） */
+async function switchStage(next: string) {
+  if (next === stage.value) return
+  try {
+    const id = await ensureConversationId()
+    await updateConversationStage(id, next)
+    stage.value = next
+    ElMessage.success(`已进入「${STAGES.find(s => s.key === next)?.label}」阶段`)
+  } catch (e: any) {
+    ElMessage.error(e?.message || '切换阶段失败')
+  }
+}
+
+/** 聊天记录本地持久化（刷新/重开页面恢复） */
+function persistChat() {
+  localStorage.setItem(chatKey.value, JSON.stringify(chat.value))
+}
 
 // ── 写作区 ──
 const writingMode = ref(false)
@@ -274,27 +349,18 @@ const newGoalInput = ref('')
 
 // ── 恢复历史 ──
 onMounted(async () => {
-  const saved = localStorage.getItem(sessionKey.value)
-  if (saved) {
-    sessionId.value = saved
+  // 恢复会话（真实会话 id + 教学阶段）与本地聊天记录
+  await initConversation()
+  const savedChat = localStorage.getItem(chatKey.value)
+  if (savedChat) {
     try {
-      const r = await getAgentHistory(saved)
-      const messages = (r as any).messages || r.data?.messages
-      if (messages?.length) {
-        chat.value = messages.map((m: any) => ({ role: m.role, content: m.content }))
-      }
+      const messages = JSON.parse(savedChat) as { role: string; content: string }[]
+      if (messages?.length) chat.value = messages
     } catch {}
-  } else {
-    // 新会话，让 Agent 主动打招呼
-    try {
-      const r = await agentChat({ user_id: uid.value, message: '你好', session_id: null })
-      const data = (r as any).data as AgentChatResponse
-      if (data?.reply) {
-        sessionId.value = data.session_id
-        localStorage.setItem(sessionKey.value, data.session_id)
-        chat.value.push({ role: 'assistant', content: data.reply })
-      }
-    } catch {}
+  }
+  if (!chat.value.length) {
+    // 新会话，让 Agent 主动打招呼（流式）
+    await streamReply('你好')
   }
   fetchExercises()
   await nextTick(() => scrollBottom())
@@ -310,108 +376,142 @@ function startNewPlan() {
   newGoalInput.value = ''
 }
 function confirmNewGoal() {
-  const goal = newGoalInput.value.trim()
-  input.value = goal
-    ? "我想制定新的学习计划，侧重学：" + goal + "。帮我重新评估一下现在的水平，根据我的弱项和这个目标来安排"
-    : "我想制定新的学习计划，帮我重新评估一下现在的水平"
+  const goal = newGoalInput.value.trim() || '综合写作能力提升'
   newGoalShow.value = false
-  send()
+  ElMessage.info('已提交计划生成任务，AI 处理中…')
+  submitAiTask('/api/agent/task/study-plan', { goal })
+    .then(r => {
+      pollTask(r.data.taskId, () => {
+        ElMessage.success('学习计划已生成')
+        refreshAll()
+      }, msg => ElMessage.error(msg))
+    })
+    .catch((e: any) => ElMessage.error(e?.message || '提交失败'))
 }
 
-function clickStep(t: TaskItem) {
-  input.value = `请开始教我：${t.topic}`
-  send()
+function clickStep(t: { task_id: number; topic: string; status: string }) {
+  // 真实计划项勾选（后端 CAS 幂等，重复点击不重复计数）
+  completePlanItem(planData.planId, t.task_id)
+    .then(() => refreshAll())
+    .catch(() => ElMessage.error('勾选失败，请重试'))
 }
 
-// ── 学习数据 ──
-const planData = reactive<{ tasks: TaskItem[]; total: number; completed: number; percentage: number; all_done: boolean }>({
-  tasks: [], total: 0, completed: 0, percentage: 0, all_done: false,
+// ── 学习数据（真实后端 /api/study，映射到旧展示结构） ──
+const planData = reactive<{ planId: number; tasks: { task_id: number; topic: string; status: string }[]; total: number; completed: number; percentage: number; all_done: boolean }>({
+  planId: 0, tasks: [], total: 0, completed: 0, percentage: 0, all_done: false,
 })
-const summary = reactive<ProgressSummary>({
-  user_id: '', level: '', total_writings: 0, total_exercises: 0,
-  overall_accuracy: 0, skill_scores: {}, completed_tasks: 0, total_tasks: 0,
+const summary = reactive<{ total_writings: number; total_exercises: number; overall_accuracy: number; skill_scores: Record<string, number> }>({
+  total_writings: 0, total_exercises: 0, overall_accuracy: 0, skill_scores: {},
 })
-const profile = reactive<AgentProfile>({
-  user_id: '', level: '初级', total_writings: 0,
-  skill_scores: {}, cumulative_words: 0, learning_days: 0, badges: [],
-})
+const profile = reactive<{ level: string }>({ level: '' })
 
-function formatWords(n: number): string {
-  if (n >= 10000) return (n / 10000).toFixed(1) + '万'
-  return String(n)
+function mapPlan(plan: StudyPlan) {
+  planData.planId = plan.id
+  planData.tasks = (plan.items || []).map(it => ({
+    task_id: it.id,
+    topic: it.name,
+    status: it.status === 1 ? 'completed' : 'pending',
+  }))
+  planData.total = plan.totalItems || 0
+  planData.completed = plan.completedItems || 0
+  planData.percentage = planData.total > 0 ? Math.round((planData.completed / planData.total) * 100) : 0
+  planData.all_done = plan.status === 2
 }
 
+/** 拉取真实学习数据：计划/画像/评估记录/最近诊断四维分数 */
 async function refreshAll() {
   try {
-    const r = await getUserTasks(uid.value)
-    if (r.data) {
-      planData.tasks = r.data.tasks || []
-      planData.total = r.data.total
-      planData.completed = r.data.completed
-      planData.percentage = r.data.percentage
-      planData.all_done = r.data.all_done || false
-    }
+    const r = await getStudyPlan()
+    if (r.data) mapPlan(r.data)
+  } catch { /* 无计划保持空态 */ }
+  try {
+    const r = await getStudyProfile()
+    if (r.data) profile.level = r.data.level || ''
   } catch {}
   try {
-    const r = await getProgressSummary(uid.value)
-    if (r.data) Object.assign(summary, r.data)
+    const r = await getAssessments()
+    const list: Assessment[] = r.data || []
+    summary.total_exercises = list.length
+    const answered = list.filter(a => a.userAnswer)
+    summary.total_writings = answered.length
   } catch {}
   try {
-    const r = await getAgentProfile(uid.value)
-    if (r.data) {
-      const p = r.data as AgentProfile
-      profile.level = p.level
-      profile.total_writings = p.total_writings
-      profile.skill_scores = p.skill_scores
-      profile.cumulative_words = p.cumulative_words
-      profile.learning_days = p.learning_days
-      profile.badges = p.badges
+    const r = await getDiagnosisList()
+    const list = r.data || []
+    if (list.length) {
+      const latest = list[0]
+      summary.overall_accuracy = latest.overallScore
+      const d = await getDiagnosisDetail(latest.id)
+      const dims = d.data?.dims
+      if (dims) {
+        summary.skill_scores = {
+          词汇丰富度: dims.vocabulary?.score ?? 0,
+          句式多样性: dims.sentence?.score ?? 0,
+          谋篇布局: dims.structure?.score ?? 0,
+          语言风格: dims.style?.score ?? 0,
+        }
+      }
     }
   } catch {}
 }
 
-// ── 发送消息 ──
+// ── 发送消息（SSE 流式） ──
+
+/**
+ * 向 Agent 发消息并流式渲染回复（不负责入列用户消息）。
+ * 每个 SSE 事件 data:<增量token> 拼接渲染，收到 data:[DONE] 结束；
+ * 流中途断开时保留已生成内容并兜底提示。
+ */
+async function streamReply(message: string): Promise<string | null> {
+  loading.value = true
+  streaming.value = ''
+  let reply: string | null = null
+  await nextTick(() => scrollBottom())
+  try {
+    await chatStream(
+      { message, conversationId: await ensureConversationId() },
+      (delta) => {
+        streaming.value += delta
+        scheduleScroll()
+      },
+    )
+  } catch (e: any) {
+    // 401 已由 handle401 统一跳登录；此处兜底流中断/请求失败
+    if (streaming.value) {
+      ElMessage.error('回复中断，请重试')
+    } else {
+      ElMessage.error(e?.message || '发送失败，请稍后再试')
+    }
+  } finally {
+    loading.value = false
+    if (streaming.value) {
+      reply = streaming.value
+      chat.value.push({ role: 'assistant', content: reply })
+    }
+    streaming.value = ''
+    persistChat()
+    await nextTick(() => scrollBottom())
+  }
+  return reply
+}
+
 async function send() {
   const msg = input.value.trim()
   if (!msg || loading.value) return
   chat.value.push({ role: 'user', content: msg })
   input.value = ''
-  loading.value = true
+  persistChat()
   await nextTick(() => scrollBottom())
 
-  try {
-    const r = await agentChat({ user_id: uid.value, message: msg, session_id: sessionId.value })
-    const data = r.data as AgentChatResponse
-    sessionId.value = data.session_id
-    localStorage.setItem(sessionKey.value, data.session_id)
-    let reply = data.reply || '请稍后再试'
+  const reply = (await streamReply(msg)) || ''
 
-    if (data.tool_calls_made?.length) {
-      const planOps = ['create_learning_plan', 'update_task_status', 'get_my_tasks', 'get_task_progress']
-      if (data.tool_calls_made.some((tc: string) => planOps.includes(tc))) {
-        refreshAll()
-      }
-      // 检测到出题/练习类的 tool call，自动打开写作区
-      const exerciseOps = ['create_exercise', 'generate_exercise', 'start_exercise', 'give_assignment']
-      if (data.tool_calls_made.some((tc: string) => exerciseOps.includes(tc))) {
-        writingTopic.value = extractTopic(reply)
-        writingMode.value = true
-      }
-    }
-
-    // 兜底：回复内容包含明确出题信号
-    if (!writingMode.value && /请写|请创作|尝试写|请以.*写|题目[：:]/.test(reply)) {
-      writingTopic.value = extractTopic(reply)
-      writingMode.value = true
-    }
-
-    chat.value.push({ role: 'assistant', content: reply })
-  } catch {
-    ElMessage.error('发送失败，请确认 Agent 服务已启动')
-  } finally {
-    loading.value = false
-    await nextTick(() => scrollBottom())
+  // 回复内容包含明确出题信号，自动打开写作区
+  if (reply && !writingMode.value && /请写|请创作|尝试写|请以.*写|题目[：:]/.test(reply)) {
+    writingTopic.value = extractTopic(reply)
+    writingMode.value = true
   }
+
+  refreshAll()
 }
 
 function extractTopic(reply: string): string {
@@ -426,11 +526,26 @@ function extractTopic(reply: string): string {
   return m ? m[1] : '写作练习'
 }
 
-// ── 练习题 ──
+// ── 练习题（真实评估记录映射） ──
 async function fetchExercises() {
   try {
-    const r = await getExercises(uid.value)
-    exercises.value = (r as any).data || []
+    const r = await getAssessments()
+    const list: Assessment[] = r.data || []
+    exercises.value = list.map(a => {
+      const score = Number(a.aiScore)
+      return {
+        exercise_id: a.id,
+        topic: a.knowledgePoint,
+        question: a.question,
+        user_answer: a.userAnswer || '',
+        status: a.userAnswer ? 'completed' : 'pending',
+        review: a.userAnswer && !isNaN(score) ? {
+          is_correct: score >= 60,
+          explanation: `教练评分：${a.aiScore} 分`,
+          suggestion: a.aiFeedback || '',
+        } : null,
+      }
+    })
   } catch {}
 }
 
@@ -443,18 +558,24 @@ async function openExercise(ex: any) {
 async function submitExAnswer() {
   if (!exActive.value || exSubmitting.value) return
   exSubmitting.value = true
+  // 异步评估：提交作答 → MQ 消费 AI 评分 → 轮询终态取结果
   try {
-    const r = await submitExercise({
-      exercise_id: exActive.value.exercise_id,
-      user_answer: exAnswer.value.trim(),
-      user_id: uid.value,
+    const r = await submitAiTask('/api/agent/task/assess/answer', {
+      assessmentId: exActive.value.exercise_id,
+      answer: exAnswer.value.trim(),
     })
-    exReview.value = (r as any).data || r
-    refreshAll()
-  } catch {
-    exReview.value = { is_correct: false, explanation: '提交失败，请重试', suggestion: '' }
-  } finally {
+    pollTask(r.data.taskId, () => {
+      ElMessage.success('评估完成')
+      exActive.value = null
+      fetchExercises()
+      refreshAll()
+    }, msg => {
+      exSubmitting.value = false
+      ElMessage.error(msg)
+    })
+  } catch (e: any) {
     exSubmitting.value = false
+    ElMessage.error(e?.message || '提交失败')
   }
 }
 
@@ -476,20 +597,38 @@ async function handleFile(e: Event) {
 async function startReview() {
   if (!reviewFile.value) return
   reviewLoading.value = true
+  // 真实链路：上传后端解析（txt/docx/pdf + 魔数校验）→ MQ 异步批改 → 四维诊断落库
   try {
-    const mammoth = await import('mammoth')
-    const buffer = await reviewFile.value.arrayBuffer()
-    const result = await mammoth.extractRawText({ arrayBuffer: buffer })
-    reviewText.value = result.value || ''
-    const r = await reviewDocApi({
-      title: reviewFile.value.name.replace(/\.docx$/, ''),
-      content: reviewText.value.slice(0, 15000),
-      user_id: uid.value,
-    })
-    const data = (r as any).data?.review || (r as any).review || ''
-    reviewResult.value = data
-  } catch {
-    reviewResult.value = '批改失败，请重试'
+    reviewText.value = `${reviewFile.value.name}（${(reviewFile.value.size / 1024).toFixed(0)} KB）`
+    reviewResult.value = '已提交批改任务，AI 解析与批改中，请稍候…'
+    const r = await submitCorrectFile(reviewFile.value)
+    pollTask(r.data.taskId, async (task) => {
+      try {
+        const result = task.result ? JSON.parse(task.result) : null
+        if (result?.diagnosisId) {
+          const d = await getDiagnosisDetail(result.diagnosisId)
+          const rep: DiagnosisReport | null = d.data
+          if (rep) {
+            reviewResult.value = [
+              `**综合评分：${rep.overallScore} 分**`,
+              rep.summary,
+              '',
+              `- 词汇丰富度：${rep.dims.vocabulary?.score ?? '-'} 分`,
+              `- 句式多样性：${rep.dims.sentence?.score ?? '-'} 分`,
+              `- 谋篇布局：${rep.dims.structure?.score ?? '-'} 分`,
+              `- 语言风格：${rep.dims.style?.score ?? '-'} 分`,
+              '',
+              '详细改进建议见「学习档案」页诊断报告。',
+            ].join('\n')
+            return
+          }
+        }
+        reviewResult.value = '批改完成'
+      } catch { reviewResult.value = '批改完成（报告读取失败，可在学习档案查看）' }
+      refreshAll()
+    }, msg => { reviewLoading.value = false; reviewResult.value = msg })
+  } catch (e: any) {
+    reviewResult.value = e?.message || '批改失败，请重试'
   } finally {
     reviewLoading.value = false
   }
@@ -502,16 +641,17 @@ async function submitWriting() {
   writingSubmitting.value = true
   try {
     chat.value.push({ role: 'user', content: `「${writingTopic.value || '写作练习'}」\n${text}` })
-    const r = await agentChat({ user_id: uid.value, message: `我完成了写作练习，请评阅：\n${text}`, session_id: sessionId.value })
-    const data = r.data as AgentChatResponse
-    sessionId.value = data.session_id
-    localStorage.setItem(sessionKey.value, data.session_id)
-    chat.value.push({ role: 'assistant', content: data.reply || '请稍后再试' })
     writingContent.value = ''
     writingMode.value = false
-    await nextTick(() => scrollBottom())
-  } catch {
-    ElMessage.error('提交失败，请重试')
+    persistChat()
+    // 提交练习 → 教学阶段自动进入「批改」（状态驱动：教练按批改阶段指令逐条点评）
+    try {
+      const id = await ensureConversationId()
+      await updateConversationStage(id, 'review')
+      stage.value = 'review'
+    } catch { /* 阶段切换失败不阻塞评阅 */ }
+    // 回到对话区流式观看教练评阅
+    await streamReply(`我完成了写作练习，请评阅：\n${text}`)
   } finally {
     writingSubmitting.value = false
   }
@@ -525,6 +665,16 @@ function renderMd(text: string): string {
 
 function scrollBottom() {
   if (chatBox.value) chatBox.value.scrollTop = chatBox.value.scrollHeight
+}
+
+/** 流式增量高频触发时按帧节流滚动 */
+let scrollRaf = 0
+function scheduleScroll() {
+  if (scrollRaf) return
+  scrollRaf = requestAnimationFrame(() => {
+    scrollRaf = 0
+    scrollBottom()
+  })
 }
 </script>
 
@@ -619,6 +769,22 @@ function scrollBottom() {
   font-weight: 600; font-size: 16px; color: var(--text-primary);
 }
 .chat-head-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+
+/* 教学阶段条 */
+.stage-strip {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 8px 24px; border-bottom: 1px solid var(--border-color);
+  background: var(--bg-card); flex-shrink: 0; font-size: 12px;
+}
+.stage-strip-label { color: var(--text-disabled); margin-right: 2px; }
+.stage-pill {
+  padding: 3px 10px; border-radius: 12px; cursor: pointer;
+  color: var(--text-secondary); background: rgba(0,0,0,0.04);
+  transition: all 0.15s; user-select: none;
+}
+.stage-pill:hover { color: var(--text-primary); background: rgba(0,0,0,0.08); }
+.stage-pill.active { color: #fff; background: var(--text-primary); font-weight: 600; }
+.stage-desc { color: var(--text-disabled); margin-left: 4px; }
 
 .chat-messages {
   flex: 1; overflow-y: auto; padding: 24px;

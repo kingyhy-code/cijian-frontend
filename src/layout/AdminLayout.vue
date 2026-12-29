@@ -10,20 +10,14 @@
         <router-link to="/admin" class="nav-item" :class="{ active: $route.path === '/admin' }">
           <el-icon :size="16"><DataAnalysis /></el-icon> 运营看板
         </router-link>
-        <router-link to="/admin/review" class="nav-item" :class="{ active: $route.path === '/admin/review' }">
-          <el-icon :size="16"><Checked /></el-icon> 内容审核
-        </router-link>
-        <router-link to="/admin/words" class="nav-item" :class="{ active: $route.path === '/admin/words' }">
-          <el-icon :size="16"><Warning /></el-icon> 敏感词库
-        </router-link>
         <router-link to="/admin/masterpiece" class="nav-item" :class="{ active: $route.path === '/admin/masterpiece' }">
           <el-icon :size="16"><Medal /></el-icon> 书库
         </router-link>
-        <router-link to="/admin/tags" class="nav-item" :class="{ active: $route.path === '/admin/tags' }">
-          <el-icon :size="16"><Collection /></el-icon> 标签管理
-        </router-link>
         <router-link to="/admin/users" class="nav-item" :class="{ active: $route.path === '/admin/users' }">
           <el-icon :size="16"><User /></el-icon> 用户管理
+        </router-link>
+        <router-link to="/admin/tasks" class="nav-item" :class="{ active: $route.path === '/admin/tasks' }">
+          <el-icon :size="16"><Monitor /></el-icon> 任务运维
         </router-link>
       </nav>
       <div class="sidebar-footer">
@@ -48,11 +42,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { DataAnalysis, Checked, Warning, User, Back, Medal, Collection } from '@element-plus/icons-vue'
+import { DataAnalysis, Checked, Warning, User, Back, Medal, Collection, Monitor } from '@element-plus/icons-vue'
 
 const route = useRoute()
 const titles: Record<string, string> = {
-  AdminDashboard: '运营看板', AdminReview: '内容审核', AdminWords: '敏感词库', AdminMasterpiece: '书库', AdminTags: '标签管理', AdminUsers: '用户管理',
+  AdminDashboard: '运营看板', AdminMasterpiece: '书库', AdminUsers: '用户管理', AdminTasks: '任务运维',
 }
 const pageTitle = computed(() => titles[route.name as string] || '运营后台')
 </script>

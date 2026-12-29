@@ -65,6 +65,7 @@
                   <div class="post-meta">
                     <span class="post-tag" v-if="w.isMasterpiece">名家</span>
                     <span class="post-tag insp" v-if="w.isInspiration">灵感</span>
+                    <span class="post-tag ai" v-if="w.source === 'AI_GENERATED'">AI 生成</span>
                   </div>
                 </div>
               </div>
@@ -266,6 +267,7 @@ async function fetchTrends() {
 .post-meta { font-size: 13px; color: #999; display: flex; gap: 6px; align-items: center; }
 .post-tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #f0f2f5; color: #999; }
 .post-tag.insp { background: rgba(91,164,230,0.08); color: #5ba4e6; }
+.post-tag.ai { background: rgba(139,125,214,0.12); color: #8b7dd6; }
 
 .post-content { margin-left: 60px; margin-bottom: 12px; }
 .post-title { font-size: 16px; font-weight: 600; color: #1a1a1a; margin: 0 0 6px; line-height: 1.4; }

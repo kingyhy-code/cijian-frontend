@@ -17,7 +17,7 @@
       <div class="search-filters">
         <div class="tag-filter-wrap" @click="tagInputRef?.focus()">
           <el-tag v-if="tagFilter" closable size="small" @close="tagFilter = ''; search()">{{ tagFilter }}</el-tag>
-          <input ref="tagInputRef" v-model="tagInput" class="tag-filter-input" placeholder="按标签筛选..." @keyup.enter="tagFilter = tagInput; tagInput = ''; showTagDrop = false; search()" @input="onTagInput" @focus="onTagInput" @blur="setTimeout(() => showTagDrop = false, 200)" />
+          <input ref="tagInputRef" v-model="tagInput" class="tag-filter-input" placeholder="按标签筛选..." @keyup.enter="tagFilter = tagInput; tagInput = ''; showTagDrop = false; search()" @input="onTagInput" @focus="onTagInput" @blur="onTagBlur" />
           <div v-if="showTagDrop && tagSuggest.length" class="tag-filter-drop">
             <div v-for="s in tagSuggest" :key="s" class="tag-filter-item" @mousedown.prevent="tagFilter = s; tagInput = ''; showTagDrop = false; search()">{{ s }}</div>
           </div>
@@ -120,6 +120,10 @@ async function onTagInput() {
     try { const r = await listTags(v); tagSuggest.value = (r as any).data || [] } catch {}
     showTagDrop.value = tagSuggest.value.length > 0
   } else { showTagDrop.value = false }
+}
+
+function onTagBlur() {
+  setTimeout(() => (showTagDrop.value = false), 200)
 }
 
 function truncate(text: string, len: number) {

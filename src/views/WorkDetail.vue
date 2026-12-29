@@ -61,6 +61,7 @@
               <div class="article-tags">
                 <span v-if="work.isInspiration" class="tag inspiration">灵感</span>
                 <span v-if="work.isMasterpiece" class="tag masterpiece">名家</span>
+                <span v-if="work.source === 'AI_GENERATED'" class="tag ai">AI 生成</span>
                 <span v-if="work.originalAuthor" class="tag author-tag">{{ work.originalAuthor }}</span>
               </div>
               <h1>{{ work.title }}</h1>
@@ -101,7 +102,6 @@
               <el-button size="small" type="primary" @click="expandChat('deep')">深度赏析</el-button>
               <el-button size="small" type="success" @click="expandChat('subtext')">潜台词</el-button>
               <el-button size="small" @click="expandChat('free')">提问</el-button>
-              <el-button size="small" type="warning" @click="collectSentence" :loading="sentencePopup.loading">收藏</el-button>
             </template>
             <template v-else>
               <div class="sp-chat-head">
@@ -184,7 +184,7 @@ import { useEditorStore } from '@/stores/editor'
 import { getWorkById, incrementViewCount } from '@/api/content'
 import { guideChatCompanion, chatCompanion } from '@/api/ai'
 import { Close } from '@element-plus/icons-vue'
-import { createComment, listComments, toggleLike, checkLike, addCollection, removeCollection, checkCollection, listCollections } from '@/api/interaction'
+import { createComment, listComments, toggleLike, toggleFavorite } from '@/api/interaction'
 import type { WorkVO, CommentVO } from '@/types'
 import { formatDateTime, fromNow } from '@/utils/date'
 import { Star, ChatDotRound, View, Folder, Edit, Back } from '@element-plus/icons-vue'
@@ -286,10 +286,6 @@ function expandChat(mode: string) {
     .then(r => { chatMessages.value.push({ role: 'assistant', content: r.data?.reply || '(无回复)' }) })
     .catch(() => ElMessage.error('对话失败')).finally(() => { chatLoading.value = false; scrollChat() })
 }
-async function collectSentence() {
-  if (!work.value) return; sentencePopup.loading = true
-  try { await addCollection({ collectionType: 3, targetId: work.value.id, workId: work.value.id, sentenceIndex: sentencePopup.sentenceIndex, note: sentencePopup.text }); ElMessage.success('句子已收藏'); sentencePopup.visible = false } catch {} finally { sentencePopup.loading = false }
-}
 async function sendChat() {
   if (!selectedText.value || chatLoading.value) return; const q = chatInput.value.trim(); chatInput.value = ''
   chatMessages.value.push({ role: 'user', content: q || '请分析这段文字' }); chatLoading.value = true; scrollChat()
@@ -319,14 +315,14 @@ async function loadWork() {
 onMounted(loadWork)
 watch(() => route.params.id, (newId) => { if (newId && Number(newId) && route.name === 'WorkDetail') loadWork() })
 async function fetchComments() { try { const res = await listComments(workId.value); comments.value = res.data || [] } catch { comments.value = [] } }
-async function checkStates() { if (!userStore.isLoggedIn) return; try { const [l, c] = await Promise.all([checkLike(1, workId.value), checkCollection(1, workId.value)]); liked.value = l.data; collected.value = c.data } catch {} }
+async function checkStates() { if (!userStore.isLoggedIn) return; liked.value = !!work.value?.liked; collected.value = !!work.value?.favorited }
 function createDerivedWork() {
   editorStore.setDraft({ inspirationFrom: workId.value, inspirationFromTitle: work.value?.title || '' })
   router.push({ name: 'WorkEditor', query: { inspirationFrom: String(workId.value) } })
 }
 
 async function toggleLikeFn() { if (!userStore.isLoggedIn) return ElMessage.warning('请先登录'); try { const res = await toggleLike({ targetType: 1, targetId: workId.value, workId: workId.value }); liked.value = res.data; if (work.value) work.value.likeCount += liked.value ? 1 : -1 } catch {} }
-async function toggleCollect() { if (!userStore.isLoggedIn) return ElMessage.warning('请先登录'); try { if (collected.value) { const res = await listCollections(); const item = (res.data || []).find(c => c.targetId === workId.value && c.collectionType === 1); if (item) await removeCollection(item.id) } else { await addCollection({ collectionType: 1, targetId: workId.value, workId: workId.value }) }; collected.value = !collected.value; ElMessage.success(collected.value ? '已收藏' : '已取消收藏') } catch {} }
+async function toggleCollect() { if (!userStore.isLoggedIn) return ElMessage.warning('请先登录'); try { const res = await toggleFavorite(workId.value); collected.value = !!res.data; if (work.value) work.value.collectCount += collected.value ? 1 : -1; ElMessage.success(collected.value ? '已收藏' : '已取消收藏') } catch {} }
 async function submitComment() { if (!commentText.value.trim()) return; submittingComment.value = true; try { await createComment({ workId: workId.value, content: commentText.value }); ElMessage.success('评论成功'); commentText.value = ''; showCommentBox.value = false; if (work.value) work.value.commentCount++; await fetchComments() } finally { submittingComment.value = false } }
 </script>
 
@@ -381,6 +377,7 @@ async function submitComment() { if (!commentText.value.trim()) return; submitti
 .tag.inspiration { background: rgba(217,119,6,0.1); color: #d97706; }
 .tag.masterpiece { background: rgba(107,142,110,0.1); color: #6b8e6e; }
 .tag.author-tag { background: rgba(194,123,123,0.1); color: #c27b7b; }
+.tag.ai { background: rgba(139,125,214,0.12); color: #8b7dd6; }
 .article-meta { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--rd-secondary); }
 .author { display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--rd-text); }
 .author:hover { opacity: 0.7; }

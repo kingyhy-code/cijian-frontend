@@ -26,8 +26,8 @@ export interface PageParam {
 
 export interface UserVO {
   id: number
+  username: string
   nickname: string
-  email: string
   bio: string | null
   avatarUrl: string | null
   status: number
@@ -36,14 +36,14 @@ export interface UserVO {
 }
 
 export interface LoginRequest {
-  email: string
+  username: string
   password: string
 }
 
 export interface RegisterRequest {
-  email: string
+  username: string
   password: string
-  nickname: string
+  nickname?: string
 }
 
 export interface LoginResponse {
@@ -82,6 +82,7 @@ export interface WorkVO {
   coverUrl: string | null
   isInspiration: number
   isMasterpiece: number
+  source?: string // USER / AI_GENERATED（AI 帮写生成，前端展示「AI 生成」角标）
   originalAuthor: string | null
   country: string | null
   inspirationFrom: number | null
@@ -97,6 +98,10 @@ export interface WorkVO {
   createdAt: string
   updatedAt: string
   author: UserVO
+  /** 新后端详情接口返回的当前用户状态（联调适配，可选） */
+  liked?: boolean
+  favorited?: boolean
+  followed?: boolean
 }
 
 export interface WorkSimpleVO {
@@ -107,6 +112,7 @@ export interface WorkSimpleVO {
   coverUrl: string | null
   isInspiration: number
   isMasterpiece: number
+  source?: string // USER / AI_GENERATED
   originalAuthor: string | null
   country: string | null
   viewCount: number
@@ -115,6 +121,7 @@ export interface WorkSimpleVO {
   collectCount: number
   inspirationRefCount: number
   publishedAt: string | null
+  updatedAt?: string | null
   author: UserVO
 }
 
@@ -286,20 +293,6 @@ export interface SuggestionItem {
 /** 创作教练 - 分析响应 */
 export interface CoachAnalyzeResponse {
   suggestions: SuggestionItem[]
-}
-
-/** Agent 智能体 - 对话请求 */
-export interface AgentChatRequest {
-  user_id: string
-  message: string
-  session_id?: string | null
-}
-
-/** Agent 智能体 - 对话响应 */
-export interface AgentChatResponse {
-  reply: string
-  session_id: string
-  tool_calls_made: string[]
 }
 
 /** 创作教练 - 采纳建议请求 */

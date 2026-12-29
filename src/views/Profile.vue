@@ -4,7 +4,7 @@
       <el-avatar :size="72" :src="user.avatarUrl">{{ user.nickname?.charAt(0) }}</el-avatar>
       <h2>{{ user.nickname }}</h2>
       <p class="bio" v-if="user.bio">{{ user.bio }}</p>
-      <p class="muted">{{ user.email }}</p>
+      <p class="muted">@{{ user.username }}</p>
       <p class="muted-sm">加入于 {{ formatDate(user.createdAt) }}</p>
       <div v-if="isSelf" class="self-actions">
         <router-link to="/settings" class="link-btn">编辑资料</router-link>

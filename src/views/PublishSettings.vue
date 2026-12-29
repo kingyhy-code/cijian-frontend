@@ -66,7 +66,7 @@
           <el-form-item label="标签">
             <div class="tag-input-wrap" @click="tagInputRef?.focus()">
               <el-tag v-for="t in form.tagNames" :key="t" closable size="small" @close="form.tagNames = form.tagNames.filter(x => x !== t)">{{ t }}</el-tag>
-              <input ref="tagInputRef" v-model="tagInput" class="tag-input" placeholder="输入标签，回车添加" @keyup.enter="addTag()" @input="onTagInput" @focus="onTagInput" @blur="setTimeout(() => showTagDropdown = false, 200)" />
+              <input ref="tagInputRef" v-model="tagInput" class="tag-input" placeholder="输入标签，回车添加" @keyup.enter="addTag()" @input="onTagInput" @focus="onTagInput" @blur="onTagBlur" />
               <div v-if="showTagDropdown && tagSuggestions.length" class="tag-dropdown">
                 <div v-for="s in tagSuggestions" :key="s" class="tag-dropdown-item" @mousedown.prevent="addTag(s)">{{ s }}</div>
               </div>
@@ -169,6 +169,10 @@ async function onTagInput() {
     tagSuggestions.value = []
     showTagDropdown.value = false
   }
+}
+
+function onTagBlur() {
+  setTimeout(() => (showTagDropdown.value = false), 200)
 }
 
 function handleBack() {

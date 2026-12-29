@@ -1,51 +1,85 @@
-import { post, get } from './request'
+import { post } from './request'
+import { chatStreamWithConversation } from './agent'
 import type {
   CoachAnalyzeRequest,
   CoachAnalyzeResponse,
-  AgentChatRequest,
-  AgentChatResponse,
 } from '@/types'
 
-/** 创作教练 - L1-L4 文本分析（旧版，保留） */
+// ========== 创作教练（切新后端单体，契约 §4）==========
+// 帮写=续写与润色（开题 M3-②，走 /api/agent/write）；纠错=错误定位（M3-③，走 /api/agent/correct）；
+// 编辑器内对话走 chatStream 聚合。函数签名与旧版一致，页面组件零改动。
+
+/** 创作教练 - 纠错分析：后端 CorrectVO.items → 旧 SuggestionItem 映射 */
 export function analyzeCoach(data: CoachAnalyzeRequest) {
-  return post<CoachAnalyzeResponse>('/api/ai/agent/coach/analyze', data)
+  return post<any>('/api/agent/correct', { content: data.text }).then((res) => {
+    const vo = res.data
+    const mapped: CoachAnalyzeResponse = {
+      suggestions: (vo?.items || []).map((it: any) => ({
+        start: it.start ?? 0,
+        end: it.end ?? 0,
+        level: it.type ?? '语法',
+        original: it.original ?? '',
+        replacement: it.suggestion ?? '',
+        message: it.reason ?? '',
+      })),
+    }
+    return { ...res, data: mapped }
+  })
 }
 
-/** 创作教练 - 采纳纠错建议 */
-export function adoptSuggestion(data: { userId: number; workId: number; level: number; originalText: string; suggestedText: string; position: number }) {
-  return post('/api/ai/agent/coach/adopt', data)
+/** 创作教练 - 帮写生成（续写/润色/改写共用入口），后端返回 Result<String> */
+function writeOnce(prompt: string, conversationId?: number | null) {
+  return post<string>('/api/agent/write', { message: prompt, conversationId: conversationId ?? null })
 }
 
-/** 创作教练 - 帮写（灵感激发 / 定向生成） */
-export function inspireCoach(input: string, context?: string, mode?: string) {
-  return post<{ mode: string; results: { angle: string; content: string }[] }>('/api/ai/agent/coach/inspire', { input, context, mode })
+/** 续写与灵感生成：入参出参保持旧 inspireCoach 形状（results 数组），由真实帮写接口撑起 */
+export function inspireCoach(input: string, _context?: string, _mode?: string) {
+  return writeOnce(input).then((res) => ({
+    ...res,
+    data: { mode: _mode ?? 'generate', results: [{ angle: 'AI 生成', content: res.data ?? '' }] },
+  }))
 }
 
-/** 创作教练 - 修正润色 */
+/** 修正润色：定向帮写，出参保持旧 { polished, changes } 形状 */
 export function polishCoach(data: { text: string; style?: string; reference?: string; level?: string }) {
-  return post<{ polished: string; changes: string }>('/api/ai/agent/coach/polish', data)
+  const style = data.level || data.style || ''
+  const prompt = (style ? `按「${style}」风格润色，仅输出润色后的文本：\n` : '润色以下文字，仅输出润色后的文本：\n') + data.text
+  return writeOnce(prompt).then((res) => ({ ...res, data: { polished: res.data ?? '', changes: 'AI 帮写生成' } }))
 }
 
-/** 创作教练 - 自由对话 */
+/**
+ * 编辑器内自由对话：聚合 chatStream（教练具备审题/工具调用能力）。
+ * 草稿上下文（截断 800 字）拼进消息头，弥补 chat 接口无独立上下文参数。
+ */
 export function coachChat(data: {
   workContent: string
   message: string
   history: { role: string; content: string }[]
 }) {
-  return post<{ reply: string }>('/api/ai/agent/coach/chat', data)
+  const excerpt = (data.workContent || '').slice(0, 800)
+  const message = excerpt
+    ? `【当前草稿节选】\n${excerpt}\n\n【我的问题】${data.message}`
+    : data.message
+  let reply = ''
+  return chatStreamWithConversation('editor', message, (delta) => { reply += delta })
+    .then(() => ({ data: { reply } }))
 }
 
-/** 创作教练 - 评估打分 */
-export function evaluateCoach(text: string) {
-  return post<{ dimensions: { name: string; score: number; comment: string }[]; highlight: string; improvement: string }>('/api/ai/agent/coach/evaluate', { text })
+// ========== 阅读伴侣（切 chatStream，"赏"模块的对话式导读） ==========
+
+function companionReply(prompt: string) {
+  let reply = ''
+  return chatStreamWithConversation('companion', prompt, (delta) => { reply += delta })
+    .then(() => ({ data: { reply } }))
 }
 
-/** 阅读伴侣 - 选段对话 */
+/** 选段对话：对选中句子/段落提问 */
 export function chatCompanion(data: { text: string; messages: { role: string; content: string }[]; question?: string }) {
-  return post<{ reply: string }>('/api/ai/agent/companion/chat', data)
+  const q = data.question || '请帮我讲解这段文字'
+  return companionReply(`【选段】\n${data.text.slice(0, 600)}\n\n【我的问题】${q}`)
 }
 
-/** 阅读伴侣 - 全程对话式导读 */
+/** 全程对话式导读：作品全文（截断）作上下文 */
 export function guideChatCompanion(data: {
   title: string
   author: string
@@ -54,35 +88,9 @@ export function guideChatCompanion(data: {
   message: string
   history: { role: string; content: string }[]
 }) {
-  return post<{ reply: string }>('/api/ai/agent/companion/guide/chat', data)
-}
-
-/** Agent 智能体 - 统一对话（Python LangGraph，通过 Gateway 代理） */
-export function agentChat(data: AgentChatRequest) {
-  return post<AgentChatResponse>('/api/ai/agent/chat', data)
-}
-
-/** Agent - 获取会话历史 */
-export function getAgentHistory(sessionId: string) {
-  return get<{ session_id: string; messages: { role: string; content: string }[] }>(`/api/ai/agent/history/${sessionId}`)
-}
-
-/** 健康检查 */
-export function healthCheck() {
-  return get<{ status: string; aiService: string }>('/api/ai/agent/health')
-}
-
-/** 文档批改 —— 上传文档内容，获取逐段修改建议 */
-export function reviewDocument(data: { title: string; content: string; user_id?: string }) {
-  return post<{ review: string; title: string }>('/api/ai/agent/review', data)
-}
-
-/** 获取用户练习题列表 */
-export function getExercises(userId: string, status = '') {
-  return get<{ exercise_id: string; type: string; topic: string; question: string; options?: string[]; difficulty: string; status: string; user_answer?: string; review?: { is_correct: boolean; explanation: string; suggestion: string } }[]>(`/api/agent/exercises/${userId}${status ? '?status=' + status : ''}`)
-}
-
-/** 提交练习题答案 */
-export function submitExercise(data: { exercise_id: string; user_answer: string; user_id: string }) {
-  return post<{ is_correct: boolean; explanation: string; suggestion: string }>('/api/agent/exercise/review', data)
+  const excerpt = (data.workContent || '').slice(0, 800)
+  const message = data.message
+    ? `【作品】《${data.title}》 ${data.author}\n【正文节选】\n${excerpt}\n\n【我的问题】${data.message}`
+    : `请作为阅读伴侣，为《${data.title}》（${data.author}）做一段简短的开场导读，包括写作背景与赏析要点。`
+  return companionReply(message)
 }

@@ -10,10 +10,12 @@ const router = createRouter({
       children: [
         { path: '', name: 'Home', component: () => import('@/views/Home.vue'), meta: { title: '首页' } },
         { path: 'square', name: 'Inspiration', component: () => import('@/views/InspirationSquare.vue'), meta: { title: '广场' } },
-        { path: 'library', name: 'Masterpiece', component: () => import('@/views/Masterpiece.vue'), meta: { title: '书库' } },
+        { path: 'library', name: 'Library', component: () => import('@/views/Library.vue'), meta: { title: '书库', auth: true } },
+        { path: 'library/:id', name: 'BookReader', component: () => import('@/views/BookReader.vue'), meta: { title: '阅读', auth: true } },
         { path: 'search', name: 'Search', component: () => import('@/views/Search.vue'), meta: { title: '搜索' } },
         { path: 'work/:id', name: 'WorkDetail', component: () => import('@/views/WorkDetail.vue'), meta: { title: '作品详情' } },
         { path: 'wenzi', name: 'AgentChat', component: () => import('@/views/AgentChat.vue'), meta: { title: '问字 · AI教练', auth: true } },
+        { path: 'study', name: 'Study', component: () => import('@/views/Study.vue'), meta: { title: '学习中心', auth: true } },
 
         { path: 'drafts', name: 'Drafts', component: () => import('@/views/Drafts.vue'), meta: { title: '草稿箱', auth: true } },
         { path: 'write', name: 'WorkEditor', component: () => import('@/views/WorkEditor.vue'), meta: { title: '写作品', auth: true } },
@@ -32,11 +34,9 @@ const router = createRouter({
       component: () => import('@/layout/AdminLayout.vue'),
       children: [
         { path: '', name: 'AdminDashboard', component: () => import('@/views/admin/Dashboard.vue'), meta: { title: '运营看板' } },
-        { path: 'review', name: 'AdminReview', component: () => import('@/views/admin/Review.vue'), meta: { title: '内容审核' } },
-        { path: 'words', name: 'AdminWords', component: () => import('@/views/admin/SensitiveWords.vue'), meta: { title: '敏感词库' } },
-        { path: 'masterpiece', name: 'AdminMasterpiece', component: () => import('@/views/admin/Masterpiece.vue'), meta: { title: '名家管理' } },
-        { path: 'tags', name: 'AdminTags', component: () => import('@/views/admin/Tags.vue'), meta: { title: '标签管理' } },
+        { path: 'masterpiece', name: 'AdminMasterpiece', component: () => import('@/views/admin/Masterpiece.vue'), meta: { title: '书库管理' } },
         { path: 'users', name: 'AdminUsers', component: () => import('@/views/admin/Users.vue'), meta: { title: '用户管理' } },
+        { path: 'tasks', name: 'AdminTasks', component: () => import('@/views/admin/Tasks.vue'), meta: { title: '任务运维' } },
       ],
     },
     { path: '/login', name: 'Login', component: () => import('@/views/Login.vue'), meta: { title: '登录', guest: true } },

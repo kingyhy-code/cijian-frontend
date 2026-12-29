@@ -21,10 +21,10 @@
 
         <el-form ref="formRef" :model="form" :rules="rules" @submit.prevent="handleLogin" class="form-body">
           <div class="field">
-            <label>邮箱</label>
+            <label>用户名</label>
             <el-input
-              v-model="form.email"
-              placeholder="you@example.com"
+              v-model="form.username"
+              placeholder="请输入用户名"
               size="large"
               @focus="isFocused = true"
               @blur="isFocused = false"
@@ -84,13 +84,10 @@ const formRef = ref<FormInstance>()
 const showPwd = ref(false)
 const remember = ref(false)
 const isFocused = ref(false)
-const form = reactive({ email: '', password: '' })
+const form = reactive({ username: '', password: '' })
 
 const rules: FormRules = {
-  email: [
-    { required: true, message: '请输入邮箱', trigger: 'blur' },
-    { type: 'email', message: '邮箱格式不正确', trigger: 'blur' },
-  ],
+  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
 }
 
@@ -99,7 +96,7 @@ async function handleLogin() {
   if (!valid) return
   loading.value = true
   try {
-    await userStore.login({ email: form.email, password: form.password })
+    await userStore.login({ username: form.username, password: form.password })
     ElMessage.success('登录成功')
     router.push((route.query.redirect as string) || '/')
   } catch {} finally { loading.value = false }

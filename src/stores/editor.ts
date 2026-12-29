@@ -33,7 +33,7 @@ export const useEditorStore = defineStore('editor', () => {
   function clearDraft() {
     draft.value = {
       title: '', content: '', summary: '', coverUrl: '',
-      topicId: null, tagNames: [], isInspiration: 0, inspirationFrom: null,
+      topicId: null, tagNames: [], isInspiration: 0, inspirationFrom: null, inspirationFromTitle: '',
     }
   }
 
