@@ -28,10 +28,18 @@
     </div>
 
     <div v-else v-loading="loading" class="work-list">
-      <el-empty v-if="!loading && !works.length" description="还没有作品，来写下第一篇吧">
+      <!-- 加载失败与「还没有作品」要分开：拉挂了却显示空态，用户会以为广场没人写 -->
+      <el-empty v-if="!loading && failed" description="加载失败，检查网络后重试">
+        <el-button type="primary" @click="load">重新加载</el-button>
+      </el-empty>
+      <el-empty v-else-if="!loading && !works.length" description="还没有作品，来写下第一篇吧">
         <el-button type="primary" @click="$router.push('/write')">去写作</el-button>
       </el-empty>
-      <article v-for="w in works" :key="w.id" class="work-card" @click="goWork(w.id)">
+      <article
+        v-for="w in works" :key="w.id" class="work-card"
+        role="button" tabindex="0"
+        @click="goWork(w.id)" @keydown.enter="goWork(w.id)"
+      >
         <div class="card-top">
           <h3>{{ w.title }}</h3>
           <span v-if="w.source === 'AI_GENERATED'" class="tag amber">AI 辅助生成</span>
@@ -54,7 +62,7 @@
     </div>
 
     <el-pagination
-      v-if="tab === 'newest' && total > size"
+      v-if="total > size"
       background
       layout="prev, pager, next"
       :total="total"
@@ -82,6 +90,7 @@ const userStore = useUserStore()
 const tab = ref<'newest' | 'hot'>('newest')
 const works = ref<WorkSimpleVO[]>([])
 const loading = ref(false)
+const failed = ref(false)
 const page = ref(1)
 const size = 10
 const total = ref(0)
@@ -89,21 +98,19 @@ const likedIds = ref<Set<number>>(new Set())
 
 async function load() {
   loading.value = true
+  failed.value = false
   try {
-    if (tab.value === 'newest') {
-      const res = await listWorks({ pageNum: page.value, pageSize: size, feedType: 'newest' })
-      works.value = res.data?.records ?? []
-      total.value = res.data?.total ?? 0
-    } else {
-      // 最热：取一页较多数据，按 点赞*3 + 浏览 + 评论*2 客户端排序取前 10
-      const res = await listWorks({ pageNum: 1, pageSize: 50, feedType: 'newest' })
-      const list = [...(res.data?.records ?? [])]
-      list.sort((a, b) => (b.likeCount * 3 + b.viewCount + b.commentCount * 2) - (a.likeCount * 3 + a.viewCount + a.commentCount * 2))
-      works.value = list.slice(0, 10)
-    }
+    const res = await listWorks({
+      pageNum: page.value,
+      pageSize: size,
+      orderBy: tab.value === 'hot' ? 'hot' : 'newest',
+    })
+    works.value = res.data?.records ?? []
+    total.value = res.data?.total ?? 0
   } catch {
     works.value = []
     total.value = 0
+    failed.value = true
   } finally {
     loading.value = false
   }

@@ -34,6 +34,18 @@
           <span class="coach-tab-close" @click="sidebarOpen = false"><el-icon :size="18"><Close /></el-icon></span>
         </div>
 
+        <!-- 诊断建议：从学习中心「据此重写」进来时，四维改进建议常驻在侧栏，边改边对照 -->
+        <div v-if="diagnosisTips" class="diag-tips">
+          <div class="diag-head">
+            <span>据此重写 · {{ diagnosisTips.overallScore }} 分诊断</span>
+            <span class="diag-close" @click="diagnosisTips = null">收起</span>
+          </div>
+          <p class="diag-summary">{{ diagnosisTips.summary }}</p>
+          <ul class="diag-list">
+            <li v-for="(s, i) in diagSuggestions" :key="i">{{ s }}</li>
+          </ul>
+        </div>
+
         <!-- 纠错面板 -->
         <div class="coach-panel">
           <div v-if="!correctionOpen" class="coach-panel-off">实时纠错已关闭，<span class="coach-link" @click="correctionOpen = true">开启</span></div>
@@ -154,6 +166,7 @@ import { ref, reactive, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { saveDraftVersion, listDraftVersions, getDraftVersion, type WritingDraft } from '@/api/draft'
 import { analyzeCoach, inspireCoach, polishCoach } from '@/api/ai'
+import { getDiagnosisDetail, type DiagnosisReport } from '@/api/study'
 import { useEditorStore } from '@/stores/editor'
 import { formatDate } from '@/utils/date'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -163,6 +176,20 @@ import type { SuggestionItem } from '@/types'
 const route = useRoute(); const router = useRouter(); const editorStore = useEditorStore()
 const form = reactive({ title: '', content: '' })
 const draftSaving = ref(false)
+
+/** 「据此重写」带过来的诊断报告；null 表示不是从诊断进入 */
+const diagnosisTips = ref<DiagnosisReport | null>(null)
+const DIAG_DIM_LABELS: Record<string, string> = {
+  vocabulary: '词汇', sentence: '句式', structure: '谋篇', style: '语言风格',
+}
+/** 四维建议压成一条清单（每维取前 2 条，避免侧栏过长） */
+const diagSuggestions = computed(() => {
+  const d = diagnosisTips.value?.dims
+  if (!d) return []
+  return Object.entries(DIAG_DIM_LABELS).flatMap(([key, label]) =>
+    (d[key as keyof typeof d]?.suggestions ?? []).slice(0, 2).map((s) => `${label}：${s}`),
+  )
+})
 
 /** 保存草稿 = 追加新版本（后端按 用户+标题 递增 version，旧版本不可变） */
 async function saveAsDraft() {
@@ -352,11 +379,20 @@ onMounted(async () => {
       const r = await getDraftVersion(Number(draftId))
       if (r.data) { form.title = r.data.title || ''; form.content = r.data.content || '' }
     } catch {}
-    return
+  } else {
+    const inspFrom = route.query.inspirationFrom
+    if (inspFrom) editorStore.setDraft({ inspirationFrom: Number(inspFrom) })
+    try { const d = editorStore.draft; if (d.title || d.content) { form.title = d.title; form.content = d.content } } catch {}
   }
-  const inspFrom = route.query.inspirationFrom
-  if (inspFrom) editorStore.setDraft({ inspirationFrom: Number(inspFrom) })
-  try { const d = editorStore.draft; if (d.title || d.content) { form.title = d.title; form.content = d.content } } catch {}
+  // 学习中心「据此重写」：把诊断建议挂到侧栏，打开面板让用户对着改
+  const fromDiagnosis = route.query.fromDiagnosis
+  if (fromDiagnosis) {
+    try {
+      const r = await getDiagnosisDetail(Number(fromDiagnosis))
+      diagnosisTips.value = r.data ?? null
+      if (diagnosisTips.value) sidebarOpen.value = true
+    } catch { /* 报告读取失败不影响正常写作 */ }
+  }
 })
 function handleCancel() {
   if (form.title || form.content) {
@@ -510,6 +546,26 @@ function handleNext() {
 
 /* ── 面板通用 ── */
 .coach-panel { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+
+/* ── 诊断建议（据此重写） ── */
+.diag-tips {
+  flex-shrink: 0; max-height: 40%; overflow-y: auto;
+  margin: 10px 12px 0; padding: 12px 14px;
+  background: var(--accent-soft); border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+}
+.diag-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  font-size: var(--fs-xs); font-weight: 600; color: var(--accent); margin-bottom: 8px;
+}
+.diag-close { color: var(--text-disabled); cursor: pointer; font-weight: 400; }
+.diag-close:hover { color: var(--text-primary); }
+.diag-summary {
+  margin: 0 0 8px; font-size: var(--fs-xs); line-height: 1.7; color: var(--text-secondary);
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.diag-list { margin: 0; padding-left: 16px; }
+.diag-list li { font-size: var(--fs-xs); line-height: 1.7; color: var(--text-secondary); }
 .coach-panel-off {
   padding: 48px 24px; text-align: center; font-size: var(--fs-sm); color: var(--text-disabled); line-height: 1.8;
 }

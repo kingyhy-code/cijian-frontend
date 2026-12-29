@@ -68,7 +68,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, watch, onBeforeUnmount } from 'vue'
+import { ref, computed, nextTick, watch, onBeforeUnmount, onDeactivated } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getBookDetail, getBookList, type BookDetail } from '@/api/book'
 import { guideChatCompanion } from '@/api/ai'
@@ -89,7 +89,17 @@ function scrollKey(id: number) {
 }
 let lastId = 0
 function saveScroll(id: number) {
-  if (id > 0) localStorage.setItem(scrollKey(id), String(Math.round(window.scrollY)))
+  if (id <= 0) return
+  const top = Math.round(window.scrollY)
+  localStorage.setItem(scrollKey(id), String(top))
+  // 首页「继续阅读」用：最近在读的书 + 粗略进度（按可滚动高度估算）
+  const b: BookDetail | null = book.value
+  if (!b || b.id !== id) return
+  const scrollable = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+  const percent = Math.min(99, Math.max(1, Math.round((top / scrollable) * 100)))
+  localStorage.setItem('reader-last', JSON.stringify({
+    id, title: b.title, author: b.author, percent, at: Date.now(),
+  }))
 }
 
 const paragraphs = computed(() => (book.value?.content || '').split('\n\n').filter(p => p.trim()))
@@ -184,7 +194,9 @@ async function loadNeighbors(id: number) {
 }
 
 watch(bookId, loadBook, { immediate: true })
+// 列表页被 keep-alive 缓存，离开时不会触发 onBeforeUnmount，必须再挂 onDeactivated 才能存下进度
 onBeforeUnmount(() => saveScroll(lastId))
+onDeactivated(() => saveScroll(lastId))
 </script>
 
 <style scoped>

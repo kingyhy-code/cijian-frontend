@@ -39,7 +39,7 @@ export function publishWork(data: WorkPublishRequest) {
   return post<number>('/api/post/publish', { title: data.title, content: data.content, type: data.type })
 }
 
-/** 作品列表（分页，按创建时间倒序；带 type 可筛选） */
+/** 作品列表（分页；orderBy=hot 走热度排序，默认按创建时间倒序） */
 export function listWorks(params: WorkListQuery) {
   const query: Record<string, unknown> = {
     page: params.pageNum ?? 1,
@@ -47,6 +47,7 @@ export function listWorks(params: WorkListQuery) {
   }
   if (params.type) query.type = params.type
   if (params.keyword) query.keyword = params.keyword
+  if (params.orderBy) query.orderBy = params.orderBy
   return get<{ records: any[]; total: number; page: number; size: number }>('/api/post/list', query)
     .then((res) => ({ ...res, data: mapPage(res.data, mapPostSimple) }) as { code: number; message: string; data: PageResult<WorkSimpleVO> })
 }

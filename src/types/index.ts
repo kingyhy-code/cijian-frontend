@@ -144,6 +144,8 @@ export interface WorkPublishRequest {
 
 export interface WorkListQuery {
   feedType?: string
+  /** 排序口径：newest=发布时间倒序（默认）/ hot=热度倒序（后端 SQL 计算） */
+  orderBy?: 'newest' | 'hot'
   type?: string
   keyword?: string
   pageNum?: number

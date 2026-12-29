@@ -5,9 +5,12 @@
         <h2 class="page-title">学习中心</h2>
         <p class="page-sub">画像 · 学习路径 · 每日一练 · 四维诊断</p>
       </div>
-      <span v-if="plan" class="head-stage">
-        {{ plan.status === 2 ? '计划已全部通过' : `第 ${plan.currentStageIndex} / ${plan.totalItems} 阶段` }}
-      </span>
+      <div class="head-actions">
+        <router-link to="/wenzi" class="head-link">问字教练 →</router-link>
+        <span v-if="plan" class="head-stage">
+          {{ plan.status === 2 ? '计划已全部通过' : `第 ${plan.currentStageIndex} / ${plan.totalItems} 阶段` }}
+        </span>
+      </div>
     </div>
 
     <div v-loading="loading" class="wrap">
@@ -239,12 +242,17 @@
           </ul>
         </div>
       </div>
+      <template #footer>
+        <el-button @click="reportVisible = false">关闭</el-button>
+        <el-button type="primary" :disabled="!reportDetail" @click="rewriteFromReport">据此重写</el-button>
+      </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   getStudyProfile, getStudyPlan, getDailyPractice,
@@ -255,6 +263,7 @@ import {
 import { submitAiTask, waitTask } from '@/api/agent'
 import { formatDate } from '@/utils/date'
 
+const router = useRouter()
 const loading = ref(false)
 const profile = ref<StudyProfile | null>(null)
 const plan = ref<StudyPlan | null>(null)
@@ -446,11 +455,21 @@ async function openReport(id: number) {
   }
 }
 
+/** 带着这份诊断的建议去写作页改写（写作页右侧常驻建议清单） */
+function rewriteFromReport() {
+  if (!reportDetail.value) return
+  reportVisible.value = false
+  router.push({ path: '/write', query: { fromDiagnosis: String(reportDetail.value.id) } })
+}
+
 onMounted(fetchAll)
 </script>
 
 <style scoped>
 .page { max-width: 1180px; }
+.head-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.head-link { font-size: var(--fs-sm); color: var(--accent); white-space: nowrap; }
+.head-link:hover { color: var(--accent-hover); }
 .head-stage {
   font-size: var(--fs-sm); color: var(--accent);
   background: var(--accent-soft); border-radius: 999px; padding: 4px 12px;
