@@ -48,7 +48,6 @@
 
           <div class="row">
             <el-checkbox v-model="remember">记住我</el-checkbox>
-            <router-link to="/forgot-password" class="link">忘记密码？</router-link>
           </div>
 
           <InteractiveHoverButton

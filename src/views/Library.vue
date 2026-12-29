@@ -58,9 +58,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { getBookList, getBookCategories, type BookItem } from '@/api/book'
 
+const route = useRoute()
 const books = ref<BookItem[]>([])
 const categories = ref<string[]>([])
 const category = ref('')
@@ -91,7 +93,13 @@ async function load(p = 1) {
   }
 }
 
+watch(() => route.query.keyword, (v) => {
+  const kw = typeof v === 'string' ? v : ''
+  if (kw !== keyword.value) { keyword.value = kw; load(1) }
+})
+
 onMounted(async () => {
+  if (typeof route.query.keyword === 'string') keyword.value = route.query.keyword
   load()
   try {
     const r = await getBookCategories()

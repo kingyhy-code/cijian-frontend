@@ -152,8 +152,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getWorkById } from '@/api/content'
-import { saveDraftVersion, listDraftVersions, type WritingDraft } from '@/api/draft'
+import { saveDraftVersion, listDraftVersions, getDraftVersion, type WritingDraft } from '@/api/draft'
 import { analyzeCoach, inspireCoach, polishCoach } from '@/api/ai'
 import { useEditorStore } from '@/stores/editor'
 import { formatDate } from '@/utils/date'
@@ -162,7 +161,6 @@ import { Close, Back, Right, Edit } from '@element-plus/icons-vue'
 import type { SuggestionItem } from '@/types'
 
 const route = useRoute(); const router = useRouter(); const editorStore = useEditorStore()
-const isEdit = !!route.params.id; const workId = Number(route.params.id) || 0
 const form = reactive({ title: '', content: '' })
 const draftSaving = ref(false)
 
@@ -347,15 +345,18 @@ function insertAtCursor(text: string) {
 }
 
 // ═══ 生命周期 ═══
-onMounted(() => {
-  if (isEdit) { getWorkById(workId).then(w => { form.title = w.data.title; form.content = w.data.content }).catch(() => {}) }
-  else {
-    const inspFrom = route.query.inspirationFrom
-    if (inspFrom) {
-      editorStore.setDraft({ inspirationFrom: Number(inspFrom) })
-    }
-    try { const d = editorStore.draft; if (d.title || d.content) { form.title = d.title; form.content = d.content } } catch {}
+onMounted(async () => {
+  const draftId = route.query.draftId
+  if (draftId) {
+    try {
+      const r = await getDraftVersion(Number(draftId))
+      if (r.data) { form.title = r.data.title || ''; form.content = r.data.content || '' }
+    } catch {}
+    return
   }
+  const inspFrom = route.query.inspirationFrom
+  if (inspFrom) editorStore.setDraft({ inspirationFrom: Number(inspFrom) })
+  try { const d = editorStore.draft; if (d.title || d.content) { form.title = d.title; form.content = d.content } } catch {}
 })
 function handleCancel() {
   if (form.title || form.content) {
@@ -366,8 +367,7 @@ function handleCancel() {
 function handleNext() {
   if (!form.title.trim() || !form.content.trim()) return ElMessage.warning('标题和正文不能为空')
   editorStore.setDraft({ title: form.title, content: form.content })
-  if (isEdit) router.push({ name: 'PublishEditSettings', params: { id: String(workId) } })
-  else router.push({ name: 'PublishSettings' })
+  router.push({ name: 'PublishSettings' })
 }
 </script>
 

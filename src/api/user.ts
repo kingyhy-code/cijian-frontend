@@ -5,9 +5,6 @@ import type {
   RegisterRequest,
   UserUpdateRequest,
   UserVO,
-  ChangePasswordRequest,
-  ForgotPasswordRequest,
-  ResetPasswordRequest,
 } from '@/types'
 
 // ========== 认证 API（/api/auth，新后端单体） ==========
@@ -38,24 +35,9 @@ export function updateUserInfo(data: UserUpdateRequest) {
   return put<UserVO>('/api/user/info', data)
 }
 
-/** 修改密码 */
-export function changePassword(data: ChangePasswordRequest) {
-  return post('/user/password', data)
-}
+// ========== 用户 API ==========
 
-// ========== 用户 API（旧路径，待新后端用户模块就绪后对齐） ==========
-
-/** 根据 ID 获取用户 */
+/** 根据 ID 获取用户公开资料（用户主页） */
 export function getUserById(id: number) {
-  return get<UserVO>(`/user/${id}`)
-}
-
-/** 忘记密码 */
-export function forgotPassword(data: ForgotPasswordRequest) {
-  return post('/user/forgot-password', data)
-}
-
-/** 重置密码 */
-export function resetPassword(data: ResetPasswordRequest) {
-  return post('/user/reset-password', data)
+  return get<UserVO>(`/api/user/${id}`)
 }

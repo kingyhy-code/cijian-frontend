@@ -24,7 +24,7 @@ import {
   type MockWork,
 } from './data'
 
-export const MOCK_ENABLED = true // ← 演示开关：改为 false 恢复真实后端
+export const MOCK_ENABLED = false // ← 演示开关：已全量接真实后端，关闭 mock
 
 const REAL_API_PREFIXES = ['/api/auth', '/api/user', '/api/agent', '/api/ai', '/api/post', '/api/book', '/api/study', '/api/draft']
 

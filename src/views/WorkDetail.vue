@@ -128,7 +128,6 @@
             <el-button text @click="showCommentBox = true" :icon="ChatDotRound">评论</el-button>
             <el-button text @click="toggleCollect" :icon="Folder">{{ collected ? '已收藏' : '收藏' }}</el-button>
             <el-button v-if="work.isInspiration && !isAuthor" text :icon="Edit" @click="createDerivedWork">基于此创作</el-button>
-              <el-button v-if="isAuthor" text @click="$router.push(`/write/${work.id}`)" :icon="Edit">编辑</el-button>
           </div>
 
           <!-- 评论 -->
@@ -181,7 +180,7 @@ import { ref, reactive, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useEditorStore } from '@/stores/editor'
-import { getWorkById, incrementViewCount } from '@/api/content'
+import { getWorkById } from '@/api/content'
 import { guideChatCompanion, chatCompanion } from '@/api/ai'
 import { Close } from '@element-plus/icons-vue'
 import { createComment, listComments, toggleLike, toggleFavorite } from '@/api/interaction'
@@ -304,7 +303,7 @@ async function loadWork() {
   if (prevId && sbMessages.value.length) chatCache[prevId] = [...sbMessages.value]
 
   loading.value = true; work.value = null; comments.value = []
-  try { const res = await getWorkById(workId.value); work.value = res.data; incrementViewCount(workId.value).catch(() => {}); await Promise.all([fetchComments(), checkStates()]) } finally { loading.value = false }
+  try { const res = await getWorkById(workId.value); work.value = res.data; await Promise.all([fetchComments(), checkStates()]) } finally { loading.value = false }
 
   // 恢复缓存对话或开启新导读
   const cached = chatCache[workId.value]

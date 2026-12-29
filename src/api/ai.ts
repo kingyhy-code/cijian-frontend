@@ -1,5 +1,5 @@
 import { post } from './request'
-import { chatStreamWithConversation } from './agent'
+import { chatStreamWithConversation, ensureConversation } from './agent'
 import type {
   CoachAnalyzeRequest,
   CoachAnalyzeResponse,
@@ -11,7 +11,7 @@ import type {
 
 /** 创作教练 - 纠错分析：后端 CorrectVO.items → 旧 SuggestionItem 映射 */
 export function analyzeCoach(data: CoachAnalyzeRequest) {
-  return post<any>('/api/agent/correct', { content: data.text }).then((res) => {
+  return post<any>('/api/agent/correct', { text: data.text }).then((res) => {
     const vo = res.data
     const mapped: CoachAnalyzeResponse = {
       suggestions: (vo?.items || []).map((it: any) => ({
@@ -27,9 +27,10 @@ export function analyzeCoach(data: CoachAnalyzeRequest) {
   })
 }
 
-/** 创作教练 - 帮写生成（续写/润色/改写共用入口），后端返回 Result<String> */
+/** 创作教练 - 帮写生成（续写/润色/改写共用入口），后端返回 Result<String>；conversationId 必填 */
 function writeOnce(prompt: string, conversationId?: number | null) {
-  return post<string>('/api/agent/write', { message: prompt, conversationId: conversationId ?? null })
+  const conv = conversationId ? Promise.resolve(conversationId) : ensureConversation('editor')
+  return conv.then((id) => post<string>('/api/agent/write', { message: prompt, conversationId: id }))
 }
 
 /** 续写与灵感生成：入参出参保持旧 inspireCoach 形状（results 数组），由真实帮写接口撑起 */

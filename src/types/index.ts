@@ -129,6 +129,7 @@ export interface WorkPublishRequest {
   title: string
   summary?: string
   content: string
+  type?: string
   contentType?: number
   coverUrl?: string
   isInspiration?: number
@@ -139,10 +140,7 @@ export interface WorkPublishRequest {
 
 export interface WorkListQuery {
   feedType?: string
-  topicId?: number
-  tagName?: string
-  country?: string
-  sortBy?: string
+  type?: string
   pageNum?: number
   pageSize?: number
 }
