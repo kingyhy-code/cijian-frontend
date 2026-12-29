@@ -10,6 +10,7 @@ const router = createRouter({
       children: [
         { path: '', name: 'Home', component: () => import('@/views/Home.vue'), meta: { title: '首页' } },
         { path: 'square', name: 'Inspiration', component: () => import('@/views/InspirationSquare.vue'), meta: { title: '广场' } },
+        { path: 'search', name: 'Search', component: () => import('@/views/Search.vue'), meta: { title: '搜索', auth: true } },
         { path: 'library', name: 'Library', component: () => import('@/views/Library.vue'), meta: { title: '书库', auth: true } },
         { path: 'library/:id', name: 'BookReader', component: () => import('@/views/BookReader.vue'), meta: { title: '阅读', auth: true } },
         { path: 'work/:id', name: 'WorkDetail', component: () => import('@/views/WorkDetail.vue'), meta: { title: '作品详情' } },

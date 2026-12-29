@@ -46,6 +46,7 @@ export function listWorks(params: WorkListQuery) {
     size: params.pageSize ?? 10,
   }
   if (params.type) query.type = params.type
+  if (params.keyword) query.keyword = params.keyword
   return get<{ records: any[]; total: number; page: number; size: number }>('/api/post/list', query)
     .then((res) => ({ ...res, data: mapPage(res.data, mapPostSimple) }) as { code: number; message: string; data: PageResult<WorkSimpleVO> })
 }

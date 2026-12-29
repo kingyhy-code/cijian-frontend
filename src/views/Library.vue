@@ -14,7 +14,7 @@
       </el-select>
       <el-input
         v-model="keyword"
-        placeholder="检索书名 / 作者 / 简介 / 正文，回车搜索"
+        placeholder="在书库中检索书名 / 作者 / 正文，回车搜索"
         clearable
         @keyup.enter="load(1)"
       >

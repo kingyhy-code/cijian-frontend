@@ -141,6 +141,7 @@ export interface WorkPublishRequest {
 export interface WorkListQuery {
   feedType?: string
   type?: string
+  keyword?: string
   pageNum?: number
   pageSize?: number
 }

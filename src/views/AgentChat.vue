@@ -32,6 +32,17 @@
           <span class="chat-head-tip">说出你的学习目标即可生成计划；作业与诊断在「学习中心」</span>
         </div>
 
+        <!-- 教学阶段：后端按 诊断→讲解→练习→批改→重写 自动推进，这里显式告诉用户当前在哪一步 -->
+        <div class="stage-bar">
+          <template v-for="(s, i) in STAGES" :key="s.key">
+            <span class="stage-item" :class="{ active: i === currentStageIndex, done: i < currentStageIndex }">
+              <i class="stage-dot" />{{ s.label }}
+            </span>
+            <i v-if="i < STAGES.length - 1" class="stage-sep" />
+          </template>
+        </div>
+        <p class="stage-hint">{{ stageHint }}</p>
+
         <!-- 写作模式：对话区变成写作区 -->
         <div class="writing-full" v-if="writingMode">
           <div class="writing-full-head">
@@ -69,6 +80,10 @@
               <p class="empty-title">你好！我是辞间教练</p>
               <p>告诉我你想学什么，我来为你制定学习计划</p>
               <p>发一段文字或点输入框左侧图标上传文档，我帮你诊断问题</p>
+              <!-- 空态给可点的示例：新用户往往不知道该说什么，而这里是学习闭环的入口 -->
+              <div class="quick-starts">
+                <button v-for="t in QUICK_STARTS" :key="t" class="quick-chip" @click="quickStart(t)">{{ t }}</button>
+              </div>
             </div>
             <div v-if="loading" class="msg">
               <img src="/ai-mascot.png" class="msg-avatar" alt="教练" />
@@ -76,6 +91,18 @@
                 <span v-if="streaming" class="msg-bubble" v-html="renderMd(streaming)" />
                 <span v-else class="thinking">思考中…</span>
               </div>
+            </div>
+          </div>
+
+          <!-- 计划生成结果的可落点：只在对话里回一句 toast 的话，用户没有下一步可点 -->
+          <div v-if="planBanner" class="plan-banner">
+            <div class="plan-banner-text">
+              <b>学习计划已生成</b>
+              <span>{{ planBanner.goal }}</span>
+            </div>
+            <div class="plan-banner-actions">
+              <el-button size="small" type="primary" @click="$router.push('/study')">去学习中心开始</el-button>
+              <el-button size="small" text @click="planBanner = null">关闭</el-button>
             </div>
           </div>
 
@@ -106,7 +133,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, nextTick, onMounted, onActivated } from 'vue'
+import { ref, computed, nextTick, onMounted, onActivated } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Paperclip } from '@element-plus/icons-vue'
 import { getDiagnosisDetail, type DiagnosisReport } from '@/api/study'
@@ -270,6 +297,48 @@ async function ensureConversationId(): Promise<number> {
   return id
 }
 
+// ── 教学阶段（与后端 TeachingStage 一致，自动推进，无需用户手动切换） ──
+const STAGES = [
+  { key: 'diagnose', label: '诊断' },
+  { key: 'explain', label: '讲解' },
+  { key: 'practice', label: '练习' },
+  { key: 'review', label: '批改' },
+  { key: 'rewrite', label: '重写' },
+] as const
+
+const currentStage = computed(() => {
+  const c = conversations.value.find((x) => x.id === conversationId.value)
+  return c?.stage || 'diagnose'
+})
+const currentStageIndex = computed(() => {
+  const i = STAGES.findIndex((s) => s.key === currentStage.value)
+  return i < 0 ? 0 : i
+})
+/** 每个阶段告诉用户"现在可以做什么"，避免只看到标签不知道下一步 */
+const stageHint = computed(() => [
+  '先说说你想学什么，我来判断你的起点',
+  '我在讲这一步的要点，有疑问随时打断我',
+  '动手写一小段，我来看你的问题在哪',
+  '把练习或文档发我，我会给四维评分和改进建议',
+  '按批改意见重写一版，我们收尾',
+][currentStageIndex.value])
+
+// ── 空态示例：点一下直接发出，降低"不知道说什么"的门槛 ──
+const QUICK_STARTS = [
+  '帮我制定短篇小说写作的学习计划',
+  '我想学写散文，从哪开始',
+  '帮我看看这段描写有什么问题',
+  '给我出一个写作练习',
+]
+function quickStart(text: string) {
+  if (loading.value) return
+  input.value = text
+  send()
+}
+
+/** 计划生成成功后的落点卡片 */
+const planBanner = ref<{ goal: string } | null>(null)
+
 /** 对话中提出的「制定学习计划」类需求：同步发起计划生成任务并落库，学习中心「学习地图」即可看到 */
 const PLAN_INTENT = /学习计划|学习规划|学习路线|制定.{0,6}计划|规划.{0,8}(学习|写作)|生成.{0,6}计划|(想|要)学.{0,12}(写作|表达|文笔)/
 
@@ -281,7 +350,11 @@ function triggerStudyPlan(goal: string) {
       ElMessage.info('正在为你生成学习计划…')
       // SSE 推送优先，通道不可用时自动降级轮询
       waitTask(r.data.taskId)
-        .then(() => ElMessage.success('学习计划已生成，可在「学习中心」查看'))
+        .then(() => {
+          // 除了 toast，再给一张可点击的落点卡片，否则用户不知道下一步去哪
+          planBanner.value = { goal: safeGoal }
+          ElMessage.success('学习计划已生成')
+        })
         .catch((e: Error) => ElMessage.error(e.message || '学习计划生成失败'))
     })
     .catch(() => { /* 计划生成提交失败不阻塞对话 */ })
@@ -486,6 +559,53 @@ function scheduleScroll() {
 }
 .chat-head-avatar { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
 .chat-head-tip { margin-left: auto; font-size: var(--fs-xs); font-weight: 400; color: var(--text-disabled); }
+
+/* 教学阶段条 */
+.stage-bar {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 10px 24px 0;
+}
+.stage-item {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: var(--fs-xs); color: var(--text-disabled);
+}
+.stage-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--border-strong); display: inline-block;
+}
+.stage-item.done { color: var(--text-secondary); }
+.stage-item.done .stage-dot { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.stage-item.active { color: var(--accent); font-weight: 600; }
+.stage-item.active .stage-dot { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.stage-sep { width: 14px; height: 1px; background: var(--border-color); display: inline-block; }
+.stage-hint {
+  margin: 6px 24px 0; font-size: var(--fs-xs); color: var(--text-secondary); line-height: 1.7;
+}
+
+/* 空态快捷示例 */
+.quick-starts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 22px; }
+.quick-chip {
+  padding: 7px 14px; border-radius: 999px; cursor: pointer;
+  background: var(--bg-card); border: 1px solid var(--border-color);
+  font-size: var(--fs-xs); color: var(--text-secondary);
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.quick-chip:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.quick-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 计划生成结果卡片 */
+.plan-banner {
+  display: flex; align-items: center; gap: 14px; margin: 0 24px 10px;
+  padding: 12px 16px; border-radius: var(--radius-sm);
+  background: var(--accent-soft); border: 1px solid var(--accent);
+}
+.plan-banner-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.plan-banner-text b { font-size: var(--fs-sm); color: var(--accent); }
+.plan-banner-text span {
+  font-size: var(--fs-xs); color: var(--text-secondary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.plan-banner-actions { margin-left: auto; display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 
 .chat-messages {
   flex: 1; overflow-y: auto; padding: 24px;

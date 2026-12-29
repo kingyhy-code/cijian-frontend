@@ -27,7 +27,7 @@
         <div class="topbar-center">
           <el-input
             v-model="searchQ"
-            placeholder="搜索书库名篇…"
+            placeholder="搜索名篇与作品…"
             clearable
             @keyup.enter="goSearch"
             :prefix-icon="Search"
@@ -73,7 +73,7 @@
         </div>
         <el-input
           v-model="searchQ"
-          placeholder="搜索书库名篇…"
+          placeholder="搜索名篇与作品…"
           clearable
           @keyup.enter="goSearch(); mobileMenu = false"
           :prefix-icon="Search"
@@ -139,7 +139,8 @@ function handleLogout() { userStore.logout() }
 
 function goSearch() {
   const q = searchQ.value.trim()
-  if (q) router.push({ name: 'Library', query: { keyword: q } })
+  // 全站搜索：名篇 + 广场作品都在 /search 里，书库页内搜索只负责书库内检索
+  if (q) router.push({ name: 'Search', query: { q } })
 }
 </script>
 
