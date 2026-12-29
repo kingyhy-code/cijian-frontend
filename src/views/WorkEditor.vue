@@ -13,6 +13,15 @@
             <span class="icon-btn primary" title="下一步" @click="handleNext"><el-icon :size="18"><Right /></el-icon></span>
           </div>
         </header>
+        <!-- AI 诊断分阶段进度：长文耗时较长，明确告诉用户进行到哪一步，避免只有按钮转圈 -->
+        <div v-if="diagnosing" class="diag-progress">
+          <span class="diag-progress-spinner" />
+          <div class="diag-progress-body">
+            <span class="diag-progress-text">{{ diagPhase }}</span>
+            <span class="diag-progress-hint">长文约需 20~40 秒，诊断期间可以继续读改</span>
+          </div>
+          <span class="diag-progress-step">{{ diagStep }}/{{ DIAG_PHASES.length }}</span>
+        </div>
         <el-input v-model="form.title" placeholder="给你的作品起个名字…" size="large" class="title-input" />
         <div class="editor-area">
           <textarea
@@ -168,7 +177,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, watch, nextTick } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { saveDraftVersion, listDraftVersions, getDraftVersion, type WritingDraft } from '@/api/draft'
 import { analyzeCoach, inspireCoach, polishCoach } from '@/api/ai'
@@ -189,6 +198,27 @@ const diagnosisTips = ref<DiagnosisReport | null>(null)
 /** 上一次诊断的综合分：二次诊断时用来展示「上次 62 → 这次 78」的闭环进步 */
 const lastScore = ref<number | null>(null)
 const diagnosing = ref(false)
+
+/** 诊断分阶段进度：后端是异步任务且不回报百分比，按经过时间推进文案，给出可感知的阶段反馈 */
+const DIAG_PHASES = ['正在通读全文…', '正在诊断四维能力（词汇/句式/谋篇/语言风格）…', '正在整理改进建议…']
+const diagStep = ref(0)
+const diagPhase = ref('')
+let diagTimer: ReturnType<typeof setInterval> | null = null
+function startDiagPhase() {
+  stopDiagPhase()
+  diagStep.value = 1
+  diagPhase.value = DIAG_PHASES[0]
+  diagTimer = setInterval(() => {
+    if (diagStep.value >= DIAG_PHASES.length) return
+    diagStep.value += 1
+    diagPhase.value = DIAG_PHASES[diagStep.value - 1]
+  }, 8000)
+}
+function stopDiagPhase() {
+  if (diagTimer) { clearInterval(diagTimer); diagTimer = null }
+  diagStep.value = 0
+  diagPhase.value = ''
+}
 const DIAG_DIM_LABELS: Record<string, string> = {
   vocabulary: '词汇', sentence: '句式', structure: '谋篇', style: '语言风格',
 }
@@ -391,6 +421,7 @@ async function diagnoseWork() {
   if (content.length < 100) return ElMessage.warning('正文不足 100 字，诊断结果参考价值有限，先写长一点')
   if (diagnosing.value) return
   diagnosing.value = true
+  startDiagPhase()
   const prevScore = diagnosisTips.value?.overallScore ?? null
   try {
     const file = new File([content], `${form.title.trim() || '未命名作品'}.txt`, { type: 'text/plain' })
@@ -407,6 +438,7 @@ async function diagnoseWork() {
   } catch (e: any) {
     ElMessage.error(e?.message || '诊断失败，请稍后重试')
   } finally {
+    stopDiagPhase()
     diagnosing.value = false
   }
 }
@@ -434,6 +466,8 @@ onMounted(async () => {
     } catch { /* 报告读取失败不影响正常写作 */ }
   }
 })
+// 诊断中途离开页面时清掉阶段定时器，避免回调继续跑
+onBeforeUnmount(stopDiagPhase)
 function handleCancel() {
   if (form.title || form.content) {
     ElMessageBox.confirm('内容尚未保存，确定离开？', '提示', { confirmButtonText: '离开', cancelButtonText: '继续编辑', type: 'warning' })
@@ -470,8 +504,24 @@ function handleNext() {
 .icon-btn.primary { background: var(--accent); color: var(--text-inverse); }
 .icon-btn.primary:hover { background: var(--accent-hover); }
 
-.title-input { margin-bottom: 22px; flex-shrink: 0; }
-.title-input :deep(.el-input__inner) {
+/* ── AI 诊断分阶段进度 ── */
+.diag-progress {
+  display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+  margin-bottom: 16px; padding: 10px 12px; border-radius: var(--radius-sm);
+  background: var(--bg-subtle); border: 1px solid var(--border-color);
+}
+.diag-progress-spinner {
+  width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0;
+  border: 2px solid var(--border-color); border-top-color: var(--accent);
+  animation: diag-spin 0.8s linear infinite;
+}
+@keyframes diag-spin { to { transform: rotate(360deg); } }
+.diag-progress-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.diag-progress-text { font-size: var(--fs-xs); color: var(--text-primary); }
+.diag-progress-hint { font-size: var(--fs-xs); color: var(--text-disabled); }
+.diag-progress-step { margin-left: auto; font-size: var(--fs-xs); color: var(--text-secondary); flex-shrink: 0; }
+
+.title-input { margin-bottom: 22px; flex-shrink: 0; }.title-input :deep(.el-input__inner) {
   font-family: var(--font-serif); font-size: 26px; font-weight: 600;
   border: none; padding: 0; height: auto; line-height: 1.4;
   color: var(--text-primary); background: transparent;
