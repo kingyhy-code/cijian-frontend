@@ -6,6 +6,7 @@
         <header class="panel-topbar">
           <span class="icon-btn" title="返回" @click="handleCancel"><el-icon :size="18"><Back /></el-icon></span>
           <div class="panel-topbar-right">
+            <el-button size="small" text @click="diagnoseWork" :loading="diagnosing" class="draft-btn">AI 诊断</el-button>
             <el-button size="small" text @click="openVersions" class="draft-btn">历史版本</el-button>
             <el-button size="small" text @click="saveAsDraft" :loading="draftSaving" class="draft-btn">保存草稿</el-button>
             <span class="word-count">{{ charCount }} 字</span>
@@ -37,7 +38,12 @@
         <!-- 诊断建议：从学习中心「据此重写」进来时，四维改进建议常驻在侧栏，边改边对照 -->
         <div v-if="diagnosisTips" class="diag-tips">
           <div class="diag-head">
-            <span>据此重写 · {{ diagnosisTips.overallScore }} 分诊断</span>
+            <span>
+              诊断建议 · {{ diagnosisTips.overallScore }} 分
+              <em v-if="lastScore != null" class="diag-delta">
+                （上次 {{ lastScore }}，{{ diagnosisTips.overallScore >= lastScore ? '↑ 有进步' : '↓ 退步了' }}）
+              </em>
+            </span>
             <span class="diag-close" @click="diagnosisTips = null">收起</span>
           </div>
           <p class="diag-summary">{{ diagnosisTips.summary }}</p>
@@ -167,6 +173,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { saveDraftVersion, listDraftVersions, getDraftVersion, type WritingDraft } from '@/api/draft'
 import { analyzeCoach, inspireCoach, polishCoach } from '@/api/ai'
 import { getDiagnosisDetail, type DiagnosisReport } from '@/api/study'
+import { submitCorrectFile, waitTask } from '@/api/agent'
 import { useEditorStore } from '@/stores/editor'
 import { formatDate } from '@/utils/date'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -179,6 +186,9 @@ const draftSaving = ref(false)
 
 /** 「据此重写」带过来的诊断报告；null 表示不是从诊断进入 */
 const diagnosisTips = ref<DiagnosisReport | null>(null)
+/** 上一次诊断的综合分：二次诊断时用来展示「上次 62 → 这次 78」的闭环进步 */
+const lastScore = ref<number | null>(null)
+const diagnosing = ref(false)
 const DIAG_DIM_LABELS: Record<string, string> = {
   vocabulary: '词汇', sentence: '句式', structure: '谋篇', style: '语言风格',
 }
@@ -371,6 +381,36 @@ function insertAtCursor(text: string) {
   nextTick(() => { ta.selectionStart = ta.selectionEnd = start + text.length; ta.focus() })
 }
 
+/**
+ * AI 诊断闭环：正文 → 四维诊断 → 侧栏建议 → 改 → 再诊断看分数变化。
+ * 复用已有的文件批改异步任务（把正文包成 txt 上传），不新增后端链路。
+ */
+async function diagnoseWork() {
+  const content = form.content.trim()
+  if (!content) return ElMessage.warning('正文还是空的，先写点什么')
+  if (content.length < 100) return ElMessage.warning('正文不足 100 字，诊断结果参考价值有限，先写长一点')
+  if (diagnosing.value) return
+  diagnosing.value = true
+  const prevScore = diagnosisTips.value?.overallScore ?? null
+  try {
+    const file = new File([content], `${form.title.trim() || '未命名作品'}.txt`, { type: 'text/plain' })
+    const r = await submitCorrectFile(file)
+    const task = await waitTask(r.data.taskId)
+    let diagnosisId = 0
+    try { diagnosisId = Number(JSON.parse(task.result || '{}').diagnosisId ?? 0) } catch { /* 解析失败按无 id 处理 */ }
+    if (!diagnosisId) throw new Error('诊断完成但没拿到报告')
+    const d = await getDiagnosisDetail(diagnosisId)
+    lastScore.value = prevScore
+    diagnosisTips.value = d.data ?? null
+    sidebarOpen.value = true
+    ElMessage.success('诊断完成，右侧是本篇的改进建议')
+  } catch (e: any) {
+    ElMessage.error(e?.message || '诊断失败，请稍后重试')
+  } finally {
+    diagnosing.value = false
+  }
+}
+
 // ═══ 生命周期 ═══
 onMounted(async () => {
   const draftId = route.query.draftId
@@ -560,6 +600,7 @@ function handleNext() {
 }
 .diag-close { color: var(--text-disabled); cursor: pointer; font-weight: 400; }
 .diag-close:hover { color: var(--text-primary); }
+.diag-delta { font-style: normal; font-weight: 400; color: var(--text-secondary); }
 .diag-summary {
   margin: 0 0 8px; font-size: var(--fs-xs); line-height: 1.7; color: var(--text-secondary);
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
