@@ -18,7 +18,7 @@
         <el-row :gutter="16">
           <el-col :span="8"><el-form-item label="作者" required><el-input v-model="form.author" placeholder="如：朱自清" /></el-form-item></el-col>
         </el-row>
-        <el-form-item label="简介"><el-input v-model="form.summary" type="textarea" :rows="2" placeholder="简短介绍" /></el-form-item>
+        <el-form-item label="简介"><el-input v-model="form.summary" type="textarea" :rows="2" maxlength="120" show-word-limit placeholder="简短介绍（最多 120 字，书库卡片整段展示）" /></el-form-item>
         <el-form-item label="正文" required><el-input v-model="form.content" type="textarea" :rows="12" placeholder="书籍正文（段落以空行分隔）..." /></el-form-item>
       </el-form>
       <template #footer>
