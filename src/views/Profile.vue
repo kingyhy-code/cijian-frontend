@@ -15,7 +15,7 @@
       <p class="muted">@{{ user.username }}</p>
       <p class="muted-sm">加入于 {{ formatDate(user.createdAt) }}</p>
       <div v-if="isSelf" class="actions">
-        <router-link to="/settings" class="link-btn">编辑资料</router-link>
+        <el-button type="primary" plain size="small" @click="$router.push('/settings')">编辑资料</el-button>
         <el-button type="danger" plain size="small" @click="handleLogout">退出登录</el-button>
       </div>
       <div v-else-if="userStore.isLoggedIn" class="actions">
@@ -80,7 +80,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { getUserById } from '@/api/user'
@@ -92,22 +92,23 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
-const userId = Number(route.params.id)
+/** 同一路由只换参数时组件会被复用（不会重新 mount），所以 id 必须响应式，否则从自己主页点进别人主页仍显示自己的资料 */
+const userId = computed(() => Number(route.params.id))
 const user = ref<UserVO | null>(null)
 const loading = ref(false)
-const isSelf = computed(() => userStore.userInfo?.id === userId)
+const isSelf = computed(() => String(userStore.userInfo?.id ?? '') === String(userId.value))
 
 const isFollowing = ref(false)
 const followLoading = ref(false)
 async function checkFollowState() {
   if (!userStore.isLoggedIn || isSelf.value) return
-  try { isFollowing.value = (await checkFollow(userId)).data ?? false } catch {}
+  try { isFollowing.value = (await checkFollow(userId.value)).data ?? false } catch {}
 }
 async function handleFollow() {
   if (!userStore.isLoggedIn) { ElMessage.warning('请先登录'); return }
   followLoading.value = true
   try {
-    const res = await toggleFollow({ followedId: userId })
+    const res = await toggleFollow({ followedId: userId.value })
     isFollowing.value = res.data ?? false
     ElMessage.success(isFollowing.value ? '已关注' : '已取消关注')
   } catch {} finally { followLoading.value = false }
@@ -132,22 +133,34 @@ async function onTab(name: string | number) {
   loadedTabs.add(String(name))
   tabLoading.value = true
   try {
-    if (name === 'following') following.value = (await listFollowing(userId)).data?.records ?? []
-    else if (name === 'followers') followers.value = (await listFollowers(userId)).data?.records ?? []
+    if (name === 'following') following.value = (await listFollowing(userId.value)).data?.records ?? []
+    else if (name === 'followers') followers.value = (await listFollowers(userId.value)).data?.records ?? []
     else if (name === 'collections') collections.value = (await listCollections(1)).data?.records ?? []
   } catch {
   } finally { tabLoading.value = false }
 }
 
-onMounted(async () => {
+/** 加载（或切换）某个用户的空间；换人时重置上一个用户的状态，避免关注按钮/页签显示错人 */
+async function loadUser() {
+  const id = userId.value
+  if (!Number.isFinite(id) || id <= 0) { user.value = null; return }
   loading.value = true
+  user.value = null
+  isFollowing.value = false
+  following.value = []
+  followers.value = []
+  collections.value = []
+  loadedTabs.clear()
+  tab.value = 'following'
   try {
-    const r = await getUserById(userId)
+    const r = await getUserById(id)
     user.value = r.data
   } catch { user.value = null } finally { loading.value = false }
   checkFollowState()
   if (isSelf.value) onTab('following')
-})
+}
+
+watch(userId, loadUser, { immediate: true })
 </script>
 
 <style scoped>
