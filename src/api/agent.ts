@@ -139,9 +139,13 @@ export interface AiTaskVO {
   updatedAt: string
 }
 
-/** 提交异步 AI 任务（秒回 taskId，结果走轮询/SSE） */
+/** 提交异步 AI 任务（秒回 taskId，结果走轮询/SSE）；后端返回 Result<Long>，data 即 taskId，这里统一包装成 { taskId } */
 export function submitAiTask(url: string, body: Record<string, unknown>) {
-  return post<{ taskId: number }>(url, body)
+  return post<number | { taskId: number }>(url, body).then((res) => {
+    const raw = res.data as unknown
+    const taskId = typeof raw === 'number' ? raw : Number((raw as { taskId?: number } | null)?.taskId ?? 0)
+    return { ...res, data: { taskId } }
+  })
 }
 
 /** 文件批改上传（multipart，开题 M3-④） */
@@ -160,7 +164,8 @@ export async function submitCorrectFile(file: File) {
     if (res.status === 401) handle401(body?.message)
     throw new Error(body?.message || `上传失败(${res.status})`)
   }
-  return body as { code: number; message: string; data: { taskId: number } }
+  // 后端返回 Result<Long>：body.data 即 taskId，统一包装成 { taskId }
+  return { code: body.code as number, message: body.message as string, data: { taskId: Number(body.data) } }
 }
 
 /** 会话（含教学阶段 stage：diagnose/explain/practice/review/rewrite） */
@@ -260,6 +265,10 @@ export function pollTask(
   intervalMs = 2000,
   timeoutMs = 180000,
 ): () => void {
+  if (!taskId) {
+    onFail('任务提交失败，请重试')
+    return () => {}
+  }
   const started = Date.now()
   const timer = setInterval(async () => {
     if (Date.now() - started > timeoutMs) {
@@ -268,7 +277,8 @@ export function pollTask(
       return
     }
     try {
-      const res = await get<AiTaskVO>(`/api/agent/task/${taskId}`)
+      // 轮询本身静默：网络抖动/临失败不弹全局错误，超时与失败由 onFail 统一提示
+      const res = await get<AiTaskVO>(`/api/agent/task/${taskId}`, undefined, true)
       const t = res.data
       if (!t) return
       if (t.status === 2) { clearInterval(timer); onDone(t) }
