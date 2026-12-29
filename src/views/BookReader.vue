@@ -50,14 +50,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted } from 'vue'
+import { ref, computed, nextTick, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getBookDetail, type BookDetail } from '@/api/book'
 import { guideChatCompanion } from '@/api/ai'
 import { Back, Moon, Sunny } from '@element-plus/icons-vue'
 
 const route = useRoute()
-const bookId = Number(route.params.id)
+/** 同一路由只换参数时组件会被复用（不会重新 mount），必须监听 id 变化重新拉取，否则一直停留在第一篇 */
+const bookId = computed(() => Number(route.params.id))
 const book = ref<BookDetail | null>(null)
 const loading = ref(false)
 
@@ -113,15 +114,20 @@ function scrollBottom() {
   if (msgBox.value) msgBox.value.scrollTop = msgBox.value.scrollHeight
 }
 
-onMounted(async () => {
+async function loadBook() {
   loading.value = true
+  // 换书时清空阅读伴侣对话，避免上一篇的问答带到新一篇
+  messages.value = []
   try {
-    const r = await getBookDetail(bookId)
+    const r = await getBookDetail(bookId.value)
     book.value = r.data
+    window.scrollTo({ top: 0 })
   } finally {
     loading.value = false
   }
-})
+}
+
+watch(bookId, loadBook, { immediate: true })
 </script>
 
 <style scoped>

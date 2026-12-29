@@ -182,8 +182,9 @@ onMounted(async () => {
 .book-author { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--text-secondary); }
 .book-summary {
   flex: 1;
+  /* 不再截断行数：简介要能完整展示（卡片高度由同一行最高者对齐） */
   font-size: var(--fs-sm); line-height: 1.7; color: var(--text-secondary);
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  word-break: break-word;
 }
 .read-link { font-size: var(--fs-xs); color: var(--accent); }
 .book-card:hover .read-link { color: var(--accent-hover); }
