@@ -66,15 +66,15 @@
           />
         </el-form>
 
-        <p class="toggle">已有账号？<router-link to="/login">立即登录</router-link></p>
+        <p class="toggle">已有账号？<router-link :to="loginLink">立即登录</router-link></p>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, reactive, ref } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import { View, Hide } from '@element-plus/icons-vue'
@@ -83,6 +83,20 @@ import AnimatedCharacters from '@/components/AnimatedCharacters.vue'
 import InteractiveHoverButton from '@/components/InteractiveHoverButton.vue'
 
 const router = useRouter()
+const route = useRoute()
+
+/** 注册后要回到的原页面（仅接受站内路径） */
+const redirectTarget = computed(() => {
+  const r = route.query.redirect
+  return typeof r === 'string' && r.startsWith('/') && !r.startsWith('//') ? r : ''
+})
+
+/** 登录链接透传 redirect */
+const loginLink = computed(() => ({
+  name: 'Login',
+  query: redirectTarget.value ? { redirect: redirectTarget.value } : {},
+}))
+
 const loading = ref(false)
 const formRef = ref<FormInstance>()
 const showPwd = ref(false)
@@ -110,7 +124,7 @@ async function handleRegister() {
   try {
     await registerApi({ username: form.username, nickname: form.nickname || undefined, password: form.password })
     ElMessage.success('注册成功，请登录')
-    router.push('/login')
+    router.push(loginLink.value)
   } catch {} finally { loading.value = false }
 }
 </script>

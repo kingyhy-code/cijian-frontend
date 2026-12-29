@@ -51,8 +51,8 @@
             </el-dropdown>
           </template>
           <template v-else>
-            <router-link to="/login" class="login-link">登录</router-link>
-            <router-link to="/register" class="register-link">注册</router-link>
+            <router-link :to="loginLink" class="login-link">登录</router-link>
+            <router-link :to="registerLink" class="register-link">注册</router-link>
           </template>
         </div>
       </div>
@@ -71,7 +71,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { Search, Edit } from '@element-plus/icons-vue'
@@ -80,6 +80,16 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const searchQ = ref('')
+
+/** 登录/注册链接带上当前路径，登录后能回到原页面 */
+const loginLink = computed(() => ({
+  name: 'Login',
+  query: route.fullPath === '/' ? {} : { redirect: route.fullPath },
+}))
+const registerLink = computed(() => ({
+  name: 'Register',
+  query: route.fullPath === '/' ? {} : { redirect: route.fullPath },
+}))
 
 function handleLogout() { userStore.logout() }
 

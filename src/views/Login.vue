@@ -59,14 +59,14 @@
           />
         </el-form>
 
-        <p class="toggle">还没有账号？<router-link to="/register">立即注册</router-link></p>
+        <p class="toggle">还没有账号？<router-link :to="registerLink">立即注册</router-link></p>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { ElMessage } from 'element-plus'
@@ -85,6 +85,18 @@ const remember = ref(false)
 const isFocused = ref(false)
 const form = reactive({ username: '', password: '' })
 
+/** 登录后要回到的原页面（仅接受站内路径，防止开放重定向） */
+const redirectTarget = computed(() => {
+  const r = route.query.redirect
+  return typeof r === 'string' && r.startsWith('/') && !r.startsWith('//') ? r : '/'
+})
+
+/** 注册链接透传 redirect，方便注册完能回到原页面 */
+const registerLink = computed(() => ({
+  name: 'Register',
+  query: redirectTarget.value === '/' ? {} : { redirect: redirectTarget.value },
+}))
+
 const rules: FormRules = {
   username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
@@ -97,7 +109,7 @@ async function handleLogin() {
   try {
     await userStore.login({ username: form.username, password: form.password })
     ElMessage.success('登录成功')
-    router.push((route.query.redirect as string) || '/')
+    router.replace(redirectTarget.value)
   } catch {} finally { loading.value = false }
 }
 </script>

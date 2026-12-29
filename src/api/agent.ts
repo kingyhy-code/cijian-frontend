@@ -173,9 +173,28 @@ export interface ConversationVO {
   updatedAt: string
 }
 
+/** 会话历史消息（role: USER / AI） */
+export interface ConversationMessageVO {
+  id: number
+  conversationId: number
+  role: string
+  content: string
+  createdAt: string
+}
+
 /** 新建会话（后端返回自增 id；后续对话必须带真实会话 id） */
 export function createConversation() {
   return post<number>('/api/agent/conversation')
+}
+
+/** 当前用户会话列表（按最近活跃倒序，问字页侧边栏历史对话用） */
+export function listConversations() {
+  return get<ConversationVO[]>('/api/agent/conversations')
+}
+
+/** 某会话历史消息（后端按时间正序返回） */
+export function listConversationMessages(id: number) {
+  return get<ConversationMessageVO[]>(`/api/agent/conversation/${id}/messages`)
 }
 
 /** 会话详情（含当前教学阶段；silent：用于恢复本地缓存时静默校验，失败不弹错） */

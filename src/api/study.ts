@@ -70,9 +70,9 @@ export function getStudyProfile() {
   return get<StudyProfile>('/api/study/profile')
 }
 
-/** 查询学习计划（含计划项列表与整体完成率） */
+/** 查询学习计划（含计划项列表与整体完成率）；silent：用户尚未生成计划时后端返回「暂无学习计划」属正常空态，不弹错误提示 */
 export function getStudyPlan() {
-  return get<StudyPlan>('/api/study/plan')
+  return get<StudyPlan>('/api/study/plan', undefined, true)
 }
 
 /** 标记计划项完成（后端 CAS 幂等：重复勾选不重复计数） */

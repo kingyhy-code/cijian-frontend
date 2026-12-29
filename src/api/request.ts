@@ -37,7 +37,8 @@ export function handle401(message?: string) {
     return
   }
   const redirect = encodeURIComponent(window.location.pathname + window.location.search)
-  window.location.href = `/login?redirect=${redirect}`
+  // 用 replace 而非 href：不把当前（已失效的）受保护页面压入历史栈，避免后退时又弹回登录页
+  window.location.replace(`/login?redirect=${redirect}`)
 }
 
 // ---- 请求拦截：添加 token 和 X-User-Id ----
