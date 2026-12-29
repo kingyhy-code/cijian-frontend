@@ -115,11 +115,15 @@ function scrollBottom() {
 }
 
 async function loadBook() {
+  const id = bookId.value
+  // 离开阅读页时路由参数已不存在（Number(undefined)=NaN），必须直接跳过，
+  // 否则会请求 /api/book/NaN 并把后端 500「系统繁忙」弹给用户
+  if (!Number.isFinite(id) || id <= 0) return
   loading.value = true
   // 换书时清空阅读伴侣对话，避免上一篇的问答带到新一篇
   messages.value = []
   try {
-    const r = await getBookDetail(bookId.value)
+    const r = await getBookDetail(id)
     book.value = r.data
     window.scrollTo({ top: 0 })
   } finally {
