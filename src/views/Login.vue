@@ -12,6 +12,8 @@
 
       <!-- Right: Form -->
       <div class="card-right">
+        <!-- 登录页是一个「死胡同」：没有显式返回入口时用户只能靠浏览器后退 -->
+        <router-link to="/" class="back-home">← 返回首页</router-link>
         <router-link to="/" class="logo">辞间</router-link>
 
         <div class="form-header">
@@ -161,7 +163,18 @@ async function handleLogin() {
   flex: 1;
   min-width: 0;
   padding: 36px 40px;
+  position: relative;
 }
+
+.back-home {
+  position: absolute;
+  top: 18px;
+  left: 20px;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  transition: color 0.15s;
+}
+.back-home:hover { color: var(--accent); }
 
 .logo {
   display: block;

@@ -12,6 +12,7 @@
 
       <!-- Right: Form -->
       <div class="card-right">
+        <router-link to="/" class="back-home">← 返回首页</router-link>
         <router-link to="/" class="logo">辞间</router-link>
 
         <div class="form-header">
@@ -174,7 +175,18 @@ async function handleRegister() {
   flex: 1;
   min-width: 0;
   padding: 36px 40px;
+  position: relative;
 }
+
+.back-home {
+  position: absolute;
+  top: 18px;
+  left: 20px;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  transition: color 0.15s;
+}
+.back-home:hover { color: var(--accent); }
 
 .logo {
   display: block;
