@@ -29,7 +29,7 @@
         <div class="chat-head">
           <img src="/ai-mascot.png" class="chat-head-avatar" alt="教练" />
           <span>辞间教练</span>
-          <span class="chat-head-tip">学习计划 · 作业 · 诊断报告已移至「学习中心」</span>
+          <span class="chat-head-tip">说出你的学习目标即可生成计划；作业与诊断在「学习中心」</span>
         </div>
 
         <!-- 写作模式：对话区变成写作区 -->
@@ -271,7 +271,7 @@ async function ensureConversationId(): Promise<number> {
 }
 
 /** 对话中提出的「制定学习计划」类需求：同步发起计划生成任务并落库，学习中心「学习地图」即可看到 */
-const PLAN_INTENT = /学习计划|学习规划|学习路线|制定.{0,6}计划|规划.{0,8}(学习|写作)|生成.{0,6}计划/
+const PLAN_INTENT = /学习计划|学习规划|学习路线|制定.{0,6}计划|规划.{0,8}(学习|写作)|生成.{0,6}计划|(想|要)学.{0,12}(写作|表达|文笔)/
 
 function triggerStudyPlan(goal: string) {
   // 学习目标最长 255 字，超长截断避免校验失败

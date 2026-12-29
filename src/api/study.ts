@@ -1,4 +1,4 @@
-import { get, post } from './request'
+import { get } from './request'
 
 // ---- 学习与画像模块（方案 §6.5）----
 
@@ -15,8 +15,12 @@ export interface StudyPlanItem {
   planId: number
   name: string
   content: string
-  status: number // 0 待完成 1 已完成
+  status: number // 0 待完成 1 已完成（由 AI 评估判定，无用户勾选入口）
   completedAt: string | null
+  /** 判定通过的诊断报告 id（「查看判定依据」） */
+  evidenceDiagnosisId: number | null
+  /** 判定通过时的综合分 */
+  evidenceScore: number | null
   sortOrder: number
 }
 
@@ -26,8 +30,13 @@ export interface StudyPlan {
   status: number // 1 进行中 2 已完成
   totalItems: number
   completedItems: number
+  completionRate: number
   createdAt: string
   updatedAt: string
+  /** 当前阶段（第一个未完成项）的 itemId；全部完成时为 null */
+  currentItemId: number | null
+  /** 当前阶段序号（从 1 开始）；全部完成时为总阶段数 */
+  currentStageIndex: number
   items: StudyPlanItem[]
 }
 
@@ -58,6 +67,12 @@ export interface DiagnosisReport extends DiagnosisReportSummary {
 export interface Assessment {
   id: number
   knowledgePoint: string
+  /** 关联学习计划阶段；非计划作业为 null */
+  planItemId: number | null
+  /** plan 阶段作业 / daily 每日一练 / free 自由练习 */
+  source: string
+  /** 每日一练归属日期 */
+  practiceDate: string | null
   question: string
   userAnswer: string
   aiScore: string
@@ -65,24 +80,30 @@ export interface Assessment {
   createdAt: string
 }
 
+/** 每日一练聚合：今日题目 + 连续打卡天数 */
+export interface DailyPractice {
+  today: Assessment | null
+  streakDays: number
+}
+
 /** 查询画像 */
 export function getStudyProfile() {
   return get<StudyProfile>('/api/study/profile')
 }
 
-/** 查询学习计划（含计划项列表与整体完成率）；silent：用户尚未生成计划时后端返回「暂无学习计划」属正常空态，不弹错误提示 */
+/** 查询学习计划（含计划项列表、完成率与当前阶段）；silent：用户尚未生成计划时后端返回「暂无学习计划」属正常空态，不弹错误提示 */
 export function getStudyPlan() {
   return get<StudyPlan>('/api/study/plan', undefined, true)
 }
 
-/** 标记计划项完成（后端 CAS 幂等：重复勾选不重复计数） */
-export function completePlanItem(planId: number, itemId: number) {
-  return post<StudyPlan>(`/api/study/plan/${planId}/item/${itemId}/complete`)
+/** 每日一练（今日题目 + 连续打卡天数；未领取时 today 为 null） */
+export function getDailyPractice() {
+  return get<DailyPractice>('/api/study/practice/daily')
 }
 
-/** 评估记录列表（后端分页返回，取 records 平铺为旧数组类型） */
+/** 评估记录列表（后端分页返回，取 records 平铺为旧数组类型）；一次取 50 条够学习中心分组展示 */
 export function getAssessments() {
-  return get<{ records: Assessment[] }>('/api/study/assessments')
+  return get<{ records: Assessment[] }>('/api/study/assessments', { page: 1, size: 50 })
     .then((res) => ({ ...res, data: res.data?.records ?? [] }))
 }
 
