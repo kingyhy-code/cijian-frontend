@@ -1,7 +1,14 @@
 <template>
-  <div class="page" v-loading="loading">
+  <div class="page">
+    <!-- 骨架屏：首屏资料加载占位 -->
+    <div v-if="loading" class="card profile-card">
+      <div class="sk-dot sk-avatar" />
+      <div class="sk-line lg sk-w40 sk-center sk-gap" />
+      <div class="sk-line sk-w60 sk-center sk-gap" />
+      <div class="sk-line sk-w30 sk-center sk-gap" />
+    </div>
     <!-- 基本资料卡 -->
-    <div class="card profile-card" v-if="user">
+    <div class="card profile-card" v-else-if="user">
       <el-avatar :size="72" :src="user.avatarUrl ?? undefined">{{ user.nickname?.charAt(0) }}</el-avatar>
       <h2>{{ user.nickname }}</h2>
       <p class="bio" v-if="user.bio">{{ user.bio }}</p>
@@ -17,13 +24,19 @@
         </el-button>
       </div>
     </div>
-    <el-empty v-if="!loading && !user" description="用户不存在" />
+    <el-empty v-else description="用户不存在" />
 
     <!-- 自己的空间：关注 / 粉丝 / 收藏 -->
     <div class="card" v-if="user && isSelf">
       <el-tabs v-model="tab" @tab-change="onTab">
         <el-tab-pane label="我关注的" name="following">
-          <div v-if="following.length" class="user-list">
+          <div v-if="tabLoading" class="user-list">
+            <div v-for="n in 3" :key="n" class="user-row sk-row">
+              <div class="sk-dot sk-dot-lg" />
+              <div class="sk-line sk-w30" />
+            </div>
+          </div>
+          <div v-else-if="following.length" class="user-list">
             <div v-for="f in following" :key="f.id" class="user-row" @click="$router.push(`/profile/${f.userInfo.id}`)">
               <el-avatar :size="36" :src="f.userInfo.avatarUrl ?? undefined">{{ f.userInfo.nickname?.charAt(0) }}</el-avatar>
               <span class="user-name">{{ f.userInfo.nickname }}</span>
@@ -32,7 +45,13 @@
           <el-empty v-else description="还没有关注任何人" :image-size="60" />
         </el-tab-pane>
         <el-tab-pane label="我的粉丝" name="followers">
-          <div v-if="followers.length" class="user-list">
+          <div v-if="tabLoading" class="user-list">
+            <div v-for="n in 3" :key="n" class="user-row sk-row">
+              <div class="sk-dot sk-dot-lg" />
+              <div class="sk-line sk-w30" />
+            </div>
+          </div>
+          <div v-else-if="followers.length" class="user-list">
             <div v-for="f in followers" :key="f.id" class="user-row" @click="$router.push(`/profile/${f.userInfo.id}`)">
               <el-avatar :size="36" :src="f.userInfo.avatarUrl ?? undefined">{{ f.userInfo.nickname?.charAt(0) }}</el-avatar>
               <span class="user-name">{{ f.userInfo.nickname }}</span>
@@ -41,7 +60,13 @@
           <el-empty v-else description="还没有粉丝" :image-size="60" />
         </el-tab-pane>
         <el-tab-pane label="我的收藏" name="collections">
-          <div v-if="collections.length" class="work-list">
+          <div v-if="tabLoading" class="work-list">
+            <div v-for="n in 3" :key="n" class="work-row sk-row">
+              <div class="sk-line sk-w40" />
+              <div class="sk-line sk-w20" />
+            </div>
+          </div>
+          <div v-else-if="collections.length" class="work-list">
             <div v-for="c in collections" :key="c.id" class="work-row" @click="$router.push(`/work/${c.workId}`)">
               <span class="work-title">{{ c.workTitle || '已删除作品' }}</span>
               <span class="work-time">{{ formatDate(c.createdAt) }}</span>
@@ -100,15 +125,18 @@ const tab = ref('following')
 const following = ref<FollowVO[]>([])
 const followers = ref<FollowVO[]>([])
 const collections = ref<CollectVO[]>([])
+const tabLoading = ref(false)
 const loadedTabs = new Set<string>()
 async function onTab(name: string | number) {
   if (!isSelf.value || loadedTabs.has(String(name))) return
   loadedTabs.add(String(name))
+  tabLoading.value = true
   try {
     if (name === 'following') following.value = (await listFollowing(userId)).data?.records ?? []
     else if (name === 'followers') followers.value = (await listFollowers(userId)).data?.records ?? []
     else if (name === 'collections') collections.value = (await listCollections(1)).data?.records ?? []
-  } catch {}
+  } catch {
+  } finally { tabLoading.value = false }
 }
 
 onMounted(async () => {
@@ -155,4 +183,12 @@ onMounted(async () => {
 .user-row:hover, .work-row:hover { background: var(--bg-hover); }
 .user-name, .work-title { flex: 1; font-size: var(--fs-base); color: var(--text-primary); }
 .user-time, .work-time { font-size: var(--fs-xs); color: var(--text-disabled); }
+
+/* 骨架屏（.sk-line/.sk-dot 与宽度类在 main.css 全局） */
+.sk-avatar { width: 72px; height: 72px; margin: 0 auto; }
+.sk-center { margin-left: auto; margin-right: auto; }
+.sk-gap { margin-top: 12px; }
+.sk-dot-lg { width: 36px; height: 36px; }
+.sk-row { cursor: default; }
+.sk-row:hover { background: transparent; }
 </style>

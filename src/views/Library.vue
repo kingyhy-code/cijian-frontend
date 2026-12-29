@@ -29,10 +29,10 @@
       <div v-for="n in 8" :key="n" class="book-card sk-card">
         <div class="sk-cover" />
         <div class="book-info">
-          <div class="sk-line w50" />
-          <div class="sk-line w30" />
+          <div class="sk-line sk-w50" />
+          <div class="sk-line sk-w30" />
           <div class="sk-line" />
-          <div class="sk-line w80" />
+          <div class="sk-line sk-w80" />
         </div>
       </div>
     </div>
@@ -208,24 +208,11 @@ onMounted(async () => {
 .read-link { font-size: var(--fs-xs); color: var(--accent); }
 .book-card:hover .read-link { color: var(--accent-hover); }
 
-/* 骨架屏 */
+/* 骨架屏（.sk-line / 宽度类 / 动画在 main.css 全局，三处列表页共用） */
 .sk-card { cursor: default; }
 .sk-card:hover { border-color: var(--border-color); box-shadow: var(--shadow-sm); transform: none; }
 .sk-cover { aspect-ratio: 16 / 10; background: var(--bg-subtle); }
-.sk-line {
-  height: 12px; border-radius: var(--radius-xs);
-  background: linear-gradient(90deg, var(--bg-subtle) 25%, #e9e4d8 37%, var(--bg-subtle) 63%);
-  background-size: 400% 100%;
-  animation: sk-shimmer 1.4s ease infinite;
-}
-.sk-line.w50 { width: 50%; }
-.sk-line.w30 { width: 30%; }
-.sk-line.w80 { width: 80%; }
 .sk-card .book-info { gap: 10px; }
-@keyframes sk-shimmer {
-  0% { background-position: 100% 50%; }
-  100% { background-position: 0 50%; }
-}
 
 .pager { display: flex; justify-content: center; margin-top: 28px; }
 

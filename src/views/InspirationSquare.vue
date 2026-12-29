@@ -13,7 +13,21 @@
       <button class="tab" :class="{ active: tab === 'hot' }" @click="switchTab('hot')">最热</button>
     </div>
 
-    <div v-loading="loading" class="work-list">
+    <!-- 骨架屏：首屏加载用占位卡代替空白遮罩 -->
+    <div v-if="loading && !works.length" class="work-list">
+      <article v-for="n in 4" :key="n" class="work-card sk-card">
+        <div class="sk-line lg sk-w40" />
+        <div class="sk-line sk-body" />
+        <div class="sk-line sk-w80 sk-body" />
+        <div class="sk-meta">
+          <div class="sk-dot" />
+          <div class="sk-line sk-w20" />
+          <div class="sk-line sk-w15 sk-push" />
+        </div>
+      </article>
+    </div>
+
+    <div v-else v-loading="loading" class="work-list">
       <el-empty v-if="!loading && !works.length" description="还没有作品，来写下第一篇吧">
         <el-button type="primary" @click="$router.push('/write')">去写作</el-button>
       </el-empty>
@@ -146,6 +160,13 @@ onMounted(load)
   transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
 .work-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-md); transform: translateY(-2px); }
+
+/* 骨架屏（.sk-line/.sk-dot 与宽度类在 main.css 全局） */
+.sk-card { cursor: default; }
+.sk-card:hover { border-color: var(--border-color); box-shadow: var(--shadow-sm); transform: none; }
+.sk-body { margin-top: 12px; }
+.sk-meta { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+.sk-push { margin-left: auto; }
 
 .card-top { display: flex; align-items: center; gap: 10px; }
 .card-top h3 {

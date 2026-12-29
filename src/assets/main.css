@@ -367,6 +367,39 @@ h1, h2, h3, h4 {
   background-color: var(--accent);
 }
 
+/* ══════════════ 骨架屏 ══════════════ */
+/* 列表页首屏占位：书库 / 广场 / 个人空间共用，避免加载期只看到一块遮罩 */
+.sk-line {
+  height: 12px;
+  border-radius: var(--radius-xs);
+  background: linear-gradient(90deg, var(--bg-subtle) 25%, #e9e4d8 37%, var(--bg-subtle) 63%);
+  background-size: 400% 100%;
+  animation: sk-shimmer 1.4s ease infinite;
+}
+.sk-line.lg {
+  height: 18px;
+}
+.sk-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: linear-gradient(90deg, var(--bg-subtle) 25%, #e9e4d8 37%, var(--bg-subtle) 63%);
+  background-size: 400% 100%;
+  animation: sk-shimmer 1.4s ease infinite;
+}
+.sk-w15 { width: 15%; }
+.sk-w20 { width: 20%; }
+.sk-w30 { width: 30%; }
+.sk-w40 { width: 40%; }
+.sk-w50 { width: 50%; }
+.sk-w60 { width: 60%; }
+.sk-w80 { width: 80%; }
+@keyframes sk-shimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+
 /* ══════════════ 移动端 ══════════════ */
 @media (max-width: 768px) {
   :root {
