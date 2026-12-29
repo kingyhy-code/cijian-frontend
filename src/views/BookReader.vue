@@ -3,7 +3,10 @@
     <template v-if="book">
       <div class="reader-card">
         <div class="reader-head">
-          <span class="reader-back" @click="$router.push('/library')">
+          <span
+            class="reader-back" role="button" tabindex="0"
+            @click="$router.push('/library')" @keydown.enter="$router.push('/library')"
+          >
             <el-icon :size="18"><Back /></el-icon> 返回书库
           </span>
           <div class="reader-tools">
@@ -25,6 +28,21 @@
         <div class="reader-body" :style="{ fontSize: fontSize + 'px' }">
           <p v-for="(para, i) in paragraphs" :key="i" class="reader-para">{{ para }}</p>
         </div>
+
+        <!-- 上/下篇：按书库顺序续读，不用退回书库重新找 -->
+        <nav v-if="neighbors.prev || neighbors.next" class="reader-nav">
+          <span
+            v-if="neighbors.prev" class="nav-link" role="button" tabindex="0"
+            @click="router.push('/library/' + neighbors.prev.id)"
+            @keydown.enter="router.push('/library/' + neighbors.prev.id)"
+          >← 上一篇《{{ neighbors.prev.title }}》</span>
+          <span v-else class="nav-link nav-placeholder" />
+          <span
+            v-if="neighbors.next" class="nav-link next" role="button" tabindex="0"
+            @click="router.push('/library/' + neighbors.next.id)"
+            @keydown.enter="router.push('/library/' + neighbors.next.id)"
+          >下一篇《{{ neighbors.next.title }}》→</span>
+        </nav>
       </div>
 
       <!-- 阅读伴侣：对话式导读（chatStream 流式） -->
@@ -50,17 +68,29 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, watch } from 'vue'
-import { useRoute } from 'vue-router'
-import { getBookDetail, type BookDetail } from '@/api/book'
+import { ref, computed, nextTick, watch, onBeforeUnmount } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { getBookDetail, getBookList, type BookDetail } from '@/api/book'
 import { guideChatCompanion } from '@/api/ai'
 import { Back, Moon, Sunny } from '@element-plus/icons-vue'
 
 const route = useRoute()
+const router = useRouter()
 /** 同一路由只换参数时组件会被复用（不会重新 mount），必须监听 id 变化重新拉取，否则一直停留在第一篇 */
 const bookId = computed(() => Number(route.params.id))
 const book = ref<BookDetail | null>(null)
 const loading = ref(false)
+/** 书库中的上/下一篇（读完一篇可直接续读，不用退回书库再找） */
+const neighbors = ref<{ prev?: { id: number; title: string }; next?: { id: number; title: string } }>({})
+
+/** 阅读进度本地记忆：按书 id 分别存滚动位置，退出后回来能接着读 */
+function scrollKey(id: number) {
+  return `reader-scroll-${id}`
+}
+let lastId = 0
+function saveScroll(id: number) {
+  if (id > 0) localStorage.setItem(scrollKey(id), String(Math.round(window.scrollY)))
+}
 
 const paragraphs = computed(() => (book.value?.content || '').split('\n\n').filter(p => p.trim()))
 
@@ -119,19 +149,42 @@ async function loadBook() {
   // 离开阅读页时路由参数已不存在（Number(undefined)=NaN），必须直接跳过，
   // 否则会请求 /api/book/NaN 并把后端 500「系统繁忙」弹给用户
   if (!Number.isFinite(id) || id <= 0) return
+  // 切篇前先把上一篇的阅读位置存下来
+  if (lastId) saveScroll(lastId)
+  lastId = id
   loading.value = true
   // 换书时清空阅读伴侣对话，避免上一篇的问答带到新一篇
   messages.value = []
   try {
     const r = await getBookDetail(id)
     book.value = r.data
-    window.scrollTo({ top: 0 })
+    await nextTick()
+    // 恢复本篇上次读到的位置（首次阅读回到顶部）
+    const saved = Number(localStorage.getItem(scrollKey(id)) || 0)
+    window.scrollTo({ top: saved > 0 ? saved : 0 })
   } finally {
     loading.value = false
+  }
+  loadNeighbors(id)
+}
+
+/** 取书库列表算上/下篇；失败不影响阅读，只是不显示导航 */
+async function loadNeighbors(id: number) {
+  try {
+    const r = await getBookList({ page: 1, size: 50 })
+    const list = r.data.records
+    const i = list.findIndex((b) => b.id === id)
+    neighbors.value = {
+      prev: i > 0 ? { id: list[i - 1].id, title: list[i - 1].title } : undefined,
+      next: i >= 0 && i < list.length - 1 ? { id: list[i + 1].id, title: list[i + 1].title } : undefined,
+    }
+  } catch {
+    neighbors.value = {}
   }
 }
 
 watch(bookId, loadBook, { immediate: true })
+onBeforeUnmount(() => saveScroll(lastId))
 </script>
 
 <style scoped>
@@ -200,6 +253,23 @@ watch(bookId, loadBook, { immediate: true })
   color: var(--rd-text);
 }
 .reader-para { text-indent: 2em; margin: 0 0 1.2em; }
+
+/* 上/下篇导航 */
+.reader-nav {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  margin-top: 36px; padding-top: 18px; border-top: 1px solid var(--rd-border);
+}
+.nav-link {
+  font-size: var(--fs-sm); color: var(--rd-secondary); cursor: pointer;
+  transition: color 0.15s; border-radius: var(--radius-xs);
+}
+.nav-link:hover { color: var(--accent); }
+.nav-link.next { text-align: right; }
+.nav-placeholder { flex: 1; }
+/* 键盘可达性：可点击元素聚焦时给出可见轮廓 */
+.reader-back:focus-visible, .nav-link:focus-visible, .tool:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 3px;
+}
 
 /* ── 阅读伴侣 ── */
 .companion-box { display: flex; flex-direction: column; height: 100%; }

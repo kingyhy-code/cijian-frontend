@@ -51,7 +51,7 @@
         </div>
       </div>
 
-      <el-table :data="tasks" v-loading="loading" size="small" :row-key="(r: AiTaskVO) => r.id">
+      <el-table :data="tasks" v-loading="loading" size="small" :row-key="(r: AiTaskVO) => String(r.id)">
         <el-table-column prop="id" label="ID" width="70" />
         <el-table-column label="类型" width="90">
           <template #default="{ row }">

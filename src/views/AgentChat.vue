@@ -113,12 +113,12 @@ import { getDiagnosisDetail, type DiagnosisReport } from '@/api/study'
 import {
   chatStream,
   submitAiTask,
-  pollTask,
   submitCorrectFile,
   createConversation,
   listConversations,
   listConversationMessages,
   updateConversationStage,
+  waitTask,
   type ConversationVO,
   type AiTaskVO,
 } from '@/api/agent'
@@ -279,9 +279,10 @@ function triggerStudyPlan(goal: string) {
   submitAiTask('/api/agent/task/study-plan', { goal: safeGoal })
     .then((r) => {
       ElMessage.info('正在为你生成学习计划…')
-      pollTask(r.data.taskId, () => {
-        ElMessage.success('学习计划已生成，可在「学习中心」查看')
-      }, (msg) => ElMessage.error(msg))
+      // SSE 推送优先，通道不可用时自动降级轮询
+      waitTask(r.data.taskId)
+        .then(() => ElMessage.success('学习计划已生成，可在「学习中心」查看'))
+        .catch((e: Error) => ElMessage.error(e.message || '学习计划生成失败'))
     })
     .catch(() => { /* 计划生成提交失败不阻塞对话 */ })
 }
@@ -357,15 +358,7 @@ function pickDoc() {
   fileInput.value?.click()
 }
 
-/** 轮询任务直到终态（Promise 化，便于在批改流程里顺序 await） */
-function waitTask(taskId: number): Promise<AiTaskVO> {
-  return new Promise((resolve, reject) => {
-    pollTask(taskId, resolve, reject)
-  })
-}
-
-async function onDocChange(e: Event) {
-  const target = e.target as HTMLInputElement
+async function onDocChange(e: Event) {  const target = e.target as HTMLInputElement
   const file = target.files?.[0]
   target.value = ''
   if (!file || loading.value) return

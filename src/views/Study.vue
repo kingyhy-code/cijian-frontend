@@ -179,7 +179,11 @@
         <h3 class="card-title">四维诊断报告</h3>
         <p class="card-desc">词汇丰富度 · 句式多样性 · 谋篇布局 · 语言风格（每次批改/评估后由 AI 生成）</p>
         <div class="diagnosis-list" v-if="reports.length">
-          <div v-for="r in reports" :key="r.id" class="diagnosis-row" @click="openReport(r.id)">
+          <div
+            v-for="r in reports" :key="r.id" class="diagnosis-row"
+            role="button" tabindex="0"
+            @click="openReport(r.id)" @keydown.enter="openReport(r.id)"
+          >
             <div class="diagnosis-score" :class="scoreClass(r.overallScore)">{{ r.overallScore }}</div>
             <div class="diagnosis-body">
               <div class="diagnosis-meta">
@@ -248,7 +252,7 @@ import {
   type StudyProfile, type StudyPlan, type StudyPlanItem, type DailyPractice,
   type DiagnosisReport, type DiagnosisReportSummary, type Assessment,
 } from '@/api/study'
-import { submitAiTask, pollTask } from '@/api/agent'
+import { submitAiTask, waitTask } from '@/api/agent'
 import { formatDate } from '@/utils/date'
 
 const loading = ref(false)
@@ -321,21 +325,14 @@ function sourceTagType(source: string): 'primary' | 'warning' | 'info' {
   return source === 'plan' ? 'primary' : source === 'daily' ? 'warning' : 'info'
 }
 
-/** 轮询任务直到终态（Promise 化），返回任务 result 里的业务 JSON */
-function waitTask(taskId: number): Promise<Record<string, unknown>> {
-  return new Promise((resolve, reject) => {
-    pollTask(
-      taskId,
-      (task) => {
-        try {
-          resolve(task.result ? JSON.parse(task.result) : {})
-        } catch {
-          resolve({})
-        }
-      },
-      (msg) => reject(new Error(msg)),
-    )
-  })
+/** 等任务终态（SSE 推送优先 + 轮询兜底），返回 result 里的业务 JSON */
+async function waitTaskJson(taskId: number): Promise<Record<string, unknown>> {
+  const task = await waitTask(taskId)
+  try {
+    return task.result ? JSON.parse(task.result) : {}
+  } catch {
+    return {}
+  }
 }
 
 async function fetchAll() {
@@ -372,7 +369,7 @@ async function practiceStage(item: StudyPlanItem) {
   try {
     ElMessage.info('正在按本阶段目标出题…')
     const r = await submitAiTask('/api/agent/task/assess', { planItemId: item.id })
-    await waitTask(r.data.taskId)
+    await waitTaskJson(r.data.taskId)
     ElMessage.success('已布置本阶段作业，请在下方「当前阶段作业」完成')
     await fetchAll()
   } catch (e: any) {
@@ -389,7 +386,7 @@ async function claimDaily() {
   try {
     ElMessage.info('正在出今日练习…')
     const r = await submitAiTask('/api/agent/task/assess/daily', {})
-    await waitTask(r.data.taskId)
+    await waitTaskJson(r.data.taskId)
     ElMessage.success('今日练习已就绪')
     await fetchAll()
   } catch (e: any) {
@@ -414,7 +411,7 @@ async function submitAnswer() {
       assessmentId: answerTarget.value.id,
       answer,
     })
-    const result = await waitTask(r.data.taskId)
+    const result = await waitTaskJson(r.data.taskId)
     answerVisible.value = false
     if (result.planFinished === true) {
       ElMessage.success('太棒了，这个学习计划的全部阶段都已通过')
@@ -533,6 +530,7 @@ onMounted(fetchAll)
   cursor: pointer; transition: border-color 0.2s, box-shadow 0.2s;
 }
 .diagnosis-row:hover { border-color: var(--accent); box-shadow: var(--shadow-sm); }
+.diagnosis-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .diagnosis-score {
   flex-shrink: 0; width: 52px; height: 52px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;

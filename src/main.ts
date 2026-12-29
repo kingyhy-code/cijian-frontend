@@ -1,8 +1,6 @@
 import { createApp } from 'vue'
-import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
-import zhCn from 'element-plus/dist/locale/zh-cn.mjs'
-import * as ElementPlusIconsVue from '@element-plus/icons-vue'
+import { ElLoading } from 'element-plus'
 
 import { createPinia } from 'pinia'
 import router from './router'
@@ -11,13 +9,10 @@ import './assets/main.css'
 
 const app = createApp(App)
 
-app.use(ElementPlus, { locale: zhCn })
+// Element Plus 组件由 unplugin-vue-components 按需自动引入（见 vite.config.ts），
+// 这里只补插件级能力：v-loading 是指令不是组件，必须显式注册才可用。
+app.use(ElLoading)
 app.use(createPinia())
 app.use(router)
-
-// 全局注册所有 Element Plus 图标
-for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
-  app.component(key, component)
-}
 
 app.mount('#app')

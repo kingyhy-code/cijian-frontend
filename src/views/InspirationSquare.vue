@@ -24,7 +24,7 @@
         </div>
         <p class="summary">{{ w.summary || w.contentPreview || '（暂无摘要）' }}</p>
         <div class="meta">
-          <el-avatar :size="24" :src="w.author.avatarUrl" class="meta-avatar" @click.stop="goProfile(w.author.id)">
+          <el-avatar :size="24" :src="w.author.avatarUrl ?? undefined" class="meta-avatar" @click.stop="goProfile(w.author.id)">
             {{ w.author.nickname?.charAt(0) }}
           </el-avatar>
           <span class="author" @click.stop="goProfile(w.author.id)">{{ w.author.nickname }}</span>

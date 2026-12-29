@@ -71,7 +71,7 @@
                   <span>{{ work.originalAuthor || '名家' }}</span>
                 </span>
                 <span v-else class="author" @click="$router.push(`/profile/${work.author.id}`)">
-                  <el-avatar :size="28" :src="work.author.avatarUrl">{{ work.author.nickname?.charAt(0) }}</el-avatar>
+                  <el-avatar :size="28" :src="work.author.avatarUrl ?? undefined">{{ work.author.nickname?.charAt(0) }}</el-avatar>
                   <span>{{ work.author.nickname }}</span>
                 </span>
                 <span class="meta-right">
@@ -141,7 +141,7 @@
               </div>
             </div>
             <div v-for="c in comments" :key="c.id" class="comment-item">
-              <div class="comment-avatar"><el-avatar :size="28" :src="c.userInfo.avatarUrl">{{ c.userInfo.nickname?.charAt(0) }}</el-avatar></div>
+              <div class="comment-avatar"><el-avatar :size="28" :src="c.userInfo.avatarUrl ?? undefined">{{ c.userInfo.nickname?.charAt(0) }}</el-avatar></div>
               <div class="comment-body">
                 <div class="comment-header"><span class="comment-author">{{ c.userInfo.nickname }}</span><span class="comment-time">{{ fromNow(c.createdAt) }}</span></div>
                 <p class="comment-content">{{ c.content }}</p>

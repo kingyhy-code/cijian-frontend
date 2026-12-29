@@ -25,7 +25,12 @@
     </div>
 
     <div class="book-grid" v-loading="loading">
-      <div v-for="b in books" :key="b.id" class="book-card" @click="$router.push(`/library/${b.id}`)">
+      <div
+        v-for="b in books" :key="b.id" class="book-card"
+        role="button" tabindex="0"
+        @click="$router.push(`/library/${b.id}`)"
+        @keydown.enter="$router.push(`/library/${b.id}`)"
+      >
         <!-- 生成式封面：书名首字 + 分类配色，无需图片资源 -->
         <div class="book-cover" :style="{ background: coverColor(b.category, b.title) }">
           <span class="cover-char">{{ (b.title || '篇').charAt(0) }}</span>
@@ -148,6 +153,7 @@ onMounted(async () => {
   transition: box-shadow 0.2s, border-color 0.2s, transform 0.2s;
 }
 .book-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-md); transform: translateY(-3px); }
+.book-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 /* 生成式封面（电子书封面风格） */
 .book-cover {

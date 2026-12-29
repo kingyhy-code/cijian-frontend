@@ -107,9 +107,9 @@ export function getAssessments() {
     .then((res) => ({ ...res, data: res.data?.records ?? [] }))
 }
 
-/** 诊断报告列表（按时间倒序；后端分页返回，取 records） */
+/** 诊断报告列表（按时间倒序；后端分页返回，取 records）；与作业列表同口径取 50 条 */
 export function getDiagnosisList() {
-  return get<{ records: DiagnosisReportSummary[] }>('/api/study/diagnosis/list')
+  return get<{ records: DiagnosisReportSummary[] }>('/api/study/diagnosis/list', { page: 1, size: 50 })
     .then((res) => ({ ...res, data: res.data?.records ?? [] }))
 }
 

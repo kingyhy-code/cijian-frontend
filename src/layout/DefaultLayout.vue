@@ -42,7 +42,7 @@
               <span>写作</span>
             </router-link>
             <el-dropdown trigger="click">
-              <el-avatar :size="34" :src="userStore.userInfo?.avatarUrl" class="avatar-btn">
+              <el-avatar :size="34" :src="userStore.userInfo?.avatarUrl ?? undefined" class="avatar-btn">
                 {{ userStore.userInfo?.nickname?.charAt(0) }}
               </el-avatar>
               <template #dropdown>

@@ -1,5 +1,8 @@
 import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import AutoImport from 'unplugin-auto-import/vite'
+import Components from 'unplugin-vue-components/vite'
+import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
@@ -9,10 +12,27 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, __dirname)
 
   return {
-    plugins: [vue()],
+    plugins: [
+      vue(),
+      // Element Plus 按需引入：模板里的 el-* 组件与 ElMessage 等 API 自动导入，
+      // 避免全量注册把整个组件库塞进主包（原来主包 1.2MB）
+      AutoImport({ resolvers: [ElementPlusResolver()] }),
+      Components({ resolvers: [ElementPlusResolver()] }),
+    ],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, 'src'),
+      },
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          // 只把框架层单独成块（业务改动不影响其缓存）；
+          // 注意别把 element-plus 写进 manualChunks——那会强制整包入场，使按需引入失效
+          manualChunks: {
+            vue: ['vue', 'vue-router', 'pinia'],
+          },
+        },
       },
     },
     server: {

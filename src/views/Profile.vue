@@ -2,7 +2,7 @@
   <div class="page" v-loading="loading">
     <!-- 基本资料卡 -->
     <div class="card profile-card" v-if="user">
-      <el-avatar :size="72" :src="user.avatarUrl">{{ user.nickname?.charAt(0) }}</el-avatar>
+      <el-avatar :size="72" :src="user.avatarUrl ?? undefined">{{ user.nickname?.charAt(0) }}</el-avatar>
       <h2>{{ user.nickname }}</h2>
       <p class="bio" v-if="user.bio">{{ user.bio }}</p>
       <p class="muted">@{{ user.username }}</p>
@@ -25,7 +25,7 @@
         <el-tab-pane label="我关注的" name="following">
           <div v-if="following.length" class="user-list">
             <div v-for="f in following" :key="f.id" class="user-row" @click="$router.push(`/profile/${f.userInfo.id}`)">
-              <el-avatar :size="36" :src="f.userInfo.avatarUrl">{{ f.userInfo.nickname?.charAt(0) }}</el-avatar>
+              <el-avatar :size="36" :src="f.userInfo.avatarUrl ?? undefined">{{ f.userInfo.nickname?.charAt(0) }}</el-avatar>
               <span class="user-name">{{ f.userInfo.nickname }}</span>
             </div>
           </div>
@@ -34,7 +34,7 @@
         <el-tab-pane label="我的粉丝" name="followers">
           <div v-if="followers.length" class="user-list">
             <div v-for="f in followers" :key="f.id" class="user-row" @click="$router.push(`/profile/${f.userInfo.id}`)">
-              <el-avatar :size="36" :src="f.userInfo.avatarUrl">{{ f.userInfo.nickname?.charAt(0) }}</el-avatar>
+              <el-avatar :size="36" :src="f.userInfo.avatarUrl ?? undefined">{{ f.userInfo.nickname?.charAt(0) }}</el-avatar>
               <span class="user-name">{{ f.userInfo.nickname }}</span>
             </div>
           </div>

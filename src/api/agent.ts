@@ -289,3 +289,128 @@ export function pollTask(
 }
 
 // ========== 旧 Python 学习数据接口已由 /api/study 模块替代（见 study.ts） ==========
+
+/**
+ * 订阅任务终态（SSE 主通道）：后端消费者完成即推一条 `event: result`，data 为 AiTask JSON。
+ *
+ * 用 fetch 而非 EventSource：EventSource 不能带 Authorization 头，token 只能进 URL（不安全）。
+ * 返回取消函数；连接失败/被网关拦截时回调 onUnavailable，由调用方降级轮询。
+ */
+export function subscribeTask(
+  taskId: number,
+  handlers: {
+    /** 任务成功（status=2） */
+    onDone: (task: AiTaskVO) => void
+    /** 任务失败（status=3） */
+    onFail: (msg: string) => void
+    /** 通道不可用（网络/非流式响应），调用方应降级为轮询 */
+    onUnavailable: () => void
+  },
+): () => void {
+  const token = localStorage.getItem('token')
+  if (!taskId || !token) {
+    handlers.onUnavailable()
+    return () => {}
+  }
+
+  const ctrl = new AbortController()
+  ;(async () => {
+    try {
+      const res = await fetch(`/api/agent/task/${taskId}/subscribe`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
+        signal: ctrl.signal,
+      })
+      if (!res.ok || !(res.headers.get('content-type') || '').includes('text/event-stream')) {
+        handlers.onUnavailable()
+        return
+      }
+      const reader = res.body!.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ''
+      let dataLines: string[] = []
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value, { stream: true })
+        const lines = buffer.split('\n')
+        buffer = lines.pop() ?? ''
+        for (const raw of lines) {
+          const line = raw.replace(/\r$/, '')
+          if (line.startsWith('data:')) {
+            dataLines.push(line.slice(5).replace(/^ /, ''))
+          } else if (line === '' && dataLines.length) {
+            // 空行 = 一个事件结束，解析后按终态分发
+            const payload = dataLines.join('\n')
+            dataLines = []
+            try {
+              const task = JSON.parse(payload) as AiTaskVO
+              if (task?.status === 2) {
+                handlers.onDone(task)
+                ctrl.abort()
+                return
+              }
+              if (task?.status === 3) {
+                handlers.onFail(task.errorMsg || '任务失败')
+                ctrl.abort()
+                return
+              }
+            } catch {
+              // 非 JSON / 非终态事件忽略，继续等下一个
+            }
+          }
+        }
+      }
+      // 流结束仍无终态：当作通道不可用，交给轮询兜底确认
+      handlers.onUnavailable()
+    } catch (e: any) {
+      if (e?.name !== 'AbortError') handlers.onUnavailable()
+    }
+  })()
+
+  return () => ctrl.abort()
+}
+
+/**
+ * 等待任务终态：SSE 推送优先（结果秒级到达），通道不可用时自动降级为轮询。
+ * 所有 AI 异步任务（出题/评估/批改/计划/帮写）统一走这里，避免各自实现一套。
+ */
+export function waitTask(taskId: number): Promise<AiTaskVO> {
+  return new Promise((resolve, reject) => {
+    if (!taskId) {
+      reject(new Error('任务提交失败，请重试'))
+      return
+    }
+    let settled = false
+    let cancelPoll: (() => void) | null = null
+
+    const finish = (fn: () => void) => {
+      if (settled) return
+      settled = true
+      cancelPoll?.()
+      fn()
+    }
+
+    /** 降级轮询：SSE 不可用或长时间无终态时启用 */
+    const startPolling = () => {
+      if (settled || cancelPoll) return
+      cancelPoll = pollTask(
+        taskId,
+        (task) => finish(() => resolve(task)),
+        (msg) => finish(() => reject(new Error(msg))),
+      )
+    }
+
+    const cancelSub = subscribeTask(taskId, {
+      onDone: (task) => finish(() => resolve(task)),
+      onFail: (msg) => finish(() => reject(new Error(msg))),
+      onUnavailable: startPolling,
+    })
+
+    // 兜底：SSE 挂着但一直没终态（如代理吞掉事件）时切轮询，避免 Promise 永远不 settle
+    setTimeout(() => {
+      if (settled || cancelPoll) return
+      cancelSub()
+      startPolling()
+    }, 15000)
+  })
+}
