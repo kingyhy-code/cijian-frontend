@@ -59,6 +59,8 @@
             <el-button @click="submitWriting" type="primary" :disabled="!writingContent.trim() || writingSubmitting" :loading="writingSubmitting">
               提交给教练评阅
             </el-button>
+            <!-- 练习稿不能只留在对话里：直接送去写作页，改完就能发布进作品流 -->
+            <el-button :disabled="!writingContent.trim()" @click="sendToEditor(writingContent, writingTopic)">存到写作页</el-button>
           </div>
         </div>
 
@@ -72,6 +74,10 @@
                 <div class="msg-meta">
                   <span v-if="m.time">{{ m.time }}</span>
                   <button class="copy-btn" @click="copyMsg(m.content)">复制</button>
+                  <!-- AI 写的范文/续写要能直接进作品流，否则 AI 产出和作品库永远是割裂的 -->
+                  <button v-if="m.role !== 'user' && m.content.length > 120" class="copy-btn" @click="sendToEditor(m.content)">
+                    存到写作页
+                  </button>
                 </div>
               </div>
             </div>
@@ -135,6 +141,8 @@
 <script setup lang="ts">
 import { ref, computed, nextTick, onMounted, onActivated } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useRouter } from 'vue-router'
+import { useEditorStore } from '@/stores/editor'
 import { Paperclip } from '@element-plus/icons-vue'
 import { getDiagnosisDetail, type DiagnosisReport } from '@/api/study'
 import {
@@ -399,6 +407,22 @@ function extractTopic(reply: string): string {
   // 其他模式
   m = reply.match(/请以[""「](.+?)[""」]为/) || reply.match(/关于[""「](.+?)[""」]/)
   return m ? m[1] : '写作练习'
+}
+
+const router = useRouter()
+const editorStore = useEditorStore()
+
+/**
+ * 把 AI 产出的文字送进作品流：写作区练习稿、AI 写的范文都通过这里落到写作页，
+ * 用户在写作页改完即可发布（不再只能复制粘贴）。
+ */
+function sendToEditor(content: string, title = '') {
+  const text = content.trim()
+  if (!text) return
+  editorStore.clearDraft()
+  // 标成 AI 参与：发布页会默认勾上「AI 辅助生成」，作品流里也能看出这篇是 AI 一起写的
+  editorStore.setDraft({ title: (title || '').trim(), content: text, aiAssisted: true })
+  router.push('/write')
 }
 
 // ── 提交写作 ──

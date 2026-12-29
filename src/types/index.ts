@@ -134,6 +134,8 @@ export interface WorkPublishRequest {
   summary?: string
   content: string
   type?: string
+  /** 是否标注「AI 辅助生成」：由用户自曝，后端据此写 post.source */
+  aiAssisted?: boolean
   contentType?: number
   coverUrl?: string
   isInspiration?: number

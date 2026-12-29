@@ -11,6 +11,8 @@ export interface EditorDraft {
   isInspiration: number
   inspirationFrom: number | null
   inspirationFromTitle: string
+  /** 草稿是否来自 AI 产出：发布页据此默认勾选「AI 辅助生成」标注 */
+  aiAssisted: boolean
 }
 
 export const useEditorStore = defineStore('editor', () => {
@@ -24,6 +26,7 @@ export const useEditorStore = defineStore('editor', () => {
     isInspiration: 0,
     inspirationFrom: null,
     inspirationFromTitle: '',
+    aiAssisted: false,
   })
 
   function setDraft(data: Partial<EditorDraft>) {
@@ -34,6 +37,7 @@ export const useEditorStore = defineStore('editor', () => {
     draft.value = {
       title: '', content: '', summary: '', coverUrl: '',
       topicId: null, tagNames: [], isInspiration: 0, inspirationFrom: null, inspirationFromTitle: '',
+      aiAssisted: false,
     }
   }
 

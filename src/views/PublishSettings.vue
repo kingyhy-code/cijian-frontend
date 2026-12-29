@@ -29,6 +29,13 @@
         />
       </div>
 
+      <div class="field">
+        <label>AI 参与</label>
+        <el-checkbox v-model="form.aiAssisted">
+          这篇作品有 AI 参与创作（发布后广场会显示「AI 辅助生成」角标）
+        </el-checkbox>
+      </div>
+
       <div class="footer">
         <span class="count">{{ charCount }} 字</span>
         <div class="actions">
@@ -50,7 +57,7 @@ import { ElMessage } from 'element-plus'
 const router = useRouter()
 const editorStore = useEditorStore()
 const publishing = ref(false)
-const form = reactive({ title: '', type: '随笔', content: '' })
+const form = reactive({ title: '', type: '随笔', content: '', aiAssisted: false })
 
 const charCount = computed(() => form.content.replace(/\s/g, '').length)
 
@@ -59,7 +66,12 @@ async function submit() {
   if (!form.content.trim()) return ElMessage.warning('正文不能为空')
   publishing.value = true
   try {
-    const res = await publishWork({ title: form.title.trim(), content: form.content, type: form.type })
+    const res = await publishWork({
+      title: form.title.trim(),
+      content: form.content,
+      type: form.type,
+      aiAssisted: form.aiAssisted,
+    })
     const id = res.data
     ElMessage.success('发布成功')
     editorStore.clearDraft()
@@ -76,6 +88,8 @@ onMounted(() => {
   const d = editorStore.draft
   if (d.title) form.title = d.title
   if (d.content) form.content = d.content
+  // 从问字送过来的 AI 稿：默认标注来源，用户仍可取消
+  form.aiAssisted = !!d.aiAssisted
 })
 </script>
 

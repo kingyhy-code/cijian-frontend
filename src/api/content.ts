@@ -36,7 +36,12 @@ function mapPostSimple(vo: any): WorkSimpleVO {
 
 /** 发布作品（后端 PublishDTO：title/content 必填，type 可选：原创/随笔/习作） */
 export function publishWork(data: WorkPublishRequest) {
-  return post<number>('/api/post/publish', { title: data.title, content: data.content, type: data.type })
+  return post<number>('/api/post/publish', {
+    title: data.title,
+    content: data.content,
+    type: data.type,
+    aiAssisted: !!data.aiAssisted,
+  })
 }
 
 /** 作品列表（分页；orderBy=hot 走热度排序，默认按创建时间倒序） */
