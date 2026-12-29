@@ -33,6 +33,10 @@ export interface UserVO {
   status: number
   role: string
   createdAt: string
+  /** 关注数（该用户关注了多少人） */
+  followingCount?: number | null
+  /** 粉丝数（多少人关注了该用户） */
+  followerCount?: number | null
 }
 
 export interface LoginRequest {
