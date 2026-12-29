@@ -164,17 +164,17 @@ const userStore = useUserStore()
 const searchQ = ref('')
 const mobileMenu = ref(false)
 
-// 导航收敛：问字并进「学习」枢纽（学习中心内可直接跳问字），顶部只留三条主线
+// 顶部主线：赏（书库）· 创（广场）· 学（问字 / 学习中心）
 const navs = [
   { path: '/library', label: '书库' },
   { path: '/square', label: '广场' },
+  { path: '/wenzi', label: '问字' },
   { path: '/study', label: '学习' },
 ]
 
-// 抽屉里补齐桌面导航收掉的入口（问字 / 草稿箱），移动端仍能直达
+// 抽屉里补齐桌面导航没放的入口（草稿箱），移动端仍能直达
 const mobileNavs = [
   ...navs,
-  { path: '/wenzi', label: '问字 · AI 教练' },
   { path: '/drafts', label: '草稿箱' },
 ]
 
