@@ -394,7 +394,7 @@ onMounted(fetchAll)
 .card-desc { margin: 0 0 14px; font-size: var(--fs-xs); color: var(--text-secondary); }
 
 .profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; margin-top: 14px; }
-.profile-item { display: flex; flex-direction: column; gap: 6px; }
+.profile-item { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .profile-item.span2 { grid-column: span 2; }
 .label { font-size: var(--fs-xs); color: var(--text-secondary); }
 .value.goal { font-size: var(--fs-base); font-weight: 600; color: var(--accent); }

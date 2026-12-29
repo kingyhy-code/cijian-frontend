@@ -27,7 +27,7 @@
     <div class="book-grid" v-loading="loading">
       <div v-for="b in books" :key="b.id" class="book-card" @click="$router.push(`/library/${b.id}`)">
         <!-- 生成式封面：书名首字 + 分类配色，无需图片资源 -->
-        <div class="book-cover" :style="{ background: coverColor(b.category) }">
+        <div class="book-cover" :style="{ background: coverColor(b.category, b.title) }">
           <span class="cover-char">{{ (b.title || '篇').charAt(0) }}</span>
           <span class="cover-title">{{ b.title }}</span>
           <span class="cover-author">{{ b.author }}</span>
@@ -78,7 +78,7 @@ const size = 12
 const total = ref(0)
 const loading = ref(false)
 
-/** 分类 → 封面配色（确定性映射，同一分类恒定同色，视觉成体系） */
+/** 封面配色：按「分类 + 书名」确定性映射到 7 色传统色板，同一本书恒定同色，同分类不同书错开 */
 const COVER_COLORS = ['#4f7a5b', '#7d6a55', '#566d8c', '#8a6f8f', '#a57c52', '#4d8080', '#9c5f58']
 function shade(hex: string, k: number) {
   const n = parseInt(hex.slice(1), 16)
@@ -87,8 +87,9 @@ function shade(hex: string, k: number) {
   const b = Math.round((n & 255) * k)
   return `rgb(${r}, ${g}, ${b})`
 }
-function coverColor(category?: string): string {
-  const idx = (category || '默认').split('').reduce((s, c) => s + c.charCodeAt(0), 0) % COVER_COLORS.length
+function coverColor(category?: string, title?: string): string {
+  const key = `${category || '默认'}${title || ''}`
+  const idx = key.split('').reduce((s, c) => s + c.charCodeAt(0), 0) % COVER_COLORS.length
   const base = COVER_COLORS[idx]
   return `linear-gradient(155deg, ${base} 0%, ${shade(base, 0.78)} 100%)`
 }
