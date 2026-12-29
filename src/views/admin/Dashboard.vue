@@ -73,34 +73,46 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.dash { display: flex; flex-direction: column; gap: 16px; }
-.stats { display: flex; gap: 12px; flex-wrap: wrap; }
-.stat { flex: 1; min-width: 130px; background: #fff; border: 1px solid var(--border-color, #eee); border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 6px; }
-.stat .n { font-size: 26px; font-weight: 700; }
-.stat .l { font-size: 13px; color: var(--text-secondary, #888); }
-.stat.ok .n { color: var(--el-color-success); }
-.stat.warn .n { color: var(--el-color-warning); }
-.row { display: flex; gap: 16px; flex-wrap: wrap; }
-.card { flex: 1; min-width: 320px; background: #fff; border: 1px solid var(--border-color, #eee); border-radius: 10px; padding: 16px 18px; }
-.card h3 { margin: 0 0 12px; font-size: 15px; }
-.bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--el-fill-color, #f0f0f0); }
+.dash { display: flex; flex-direction: column; gap: 18px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat {
+  background: var(--bg-card); border: 1px solid var(--border-color);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-sm);
+  padding: 18px 20px; display: flex; flex-direction: column; gap: 6px;
+}
+.stat .n { font-size: 26px; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.stat .l { font-size: var(--fs-sm); color: var(--text-secondary); }
+.stat.ok .n { color: var(--accent); }
+.stat.warn .n { color: var(--accent-amber); }
+.stat.err .n { color: var(--accent-rouge); }
+
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.card {
+  background: var(--bg-card); border: 1px solid var(--border-color);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-sm); padding: 18px 20px;
+}
+.card h3 { margin: 0 0 14px; font-size: var(--fs-base); font-family: var(--font-serif); }
+
+.bar { display: flex; height: 10px; border-radius: var(--radius-full); overflow: hidden; background: var(--bg-subtle); }
 .seg { min-width: 2px; }
-.seg.ok { background: var(--el-color-success); }
-.seg.err { background: var(--el-color-danger); }
-.seg.warn { background: var(--el-color-warning); }
-.legend { display: flex; gap: 14px; margin-top: 10px; font-size: 12px; color: var(--text-secondary, #666); }
+.seg.ok { background: var(--accent); }
+.seg.err { background: var(--accent-rouge); }
+.seg.warn { background: var(--accent-amber); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; font-size: var(--fs-xs); color: var(--text-secondary); }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
-.dot.ok { background: var(--el-color-success); }
-.dot.err { background: var(--el-color-danger); }
-.dot.warn { background: var(--el-color-warning); }
-.trow { display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px; border-bottom: 1px dashed var(--border-color, #f0f0f0); }
+.dot.ok { background: var(--accent); }
+.dot.err { background: var(--accent-rouge); }
+.dot.warn { background: var(--accent-amber); }
+
+.trow { display: flex; justify-content: space-between; padding: 8px 0; font-size: var(--fs-sm); border-bottom: 1px dashed var(--border-color); }
 .trow:last-child { border-bottom: none; }
-.tname { color: var(--text-secondary, #555); }
-.tn { font-weight: 600; }
-.urow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--border-color, #f0f0f0); }
+.tname { color: var(--text-secondary); }
+.tn { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.urow { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px dashed var(--border-color); }
 .urow:last-child { border-bottom: none; }
-.uinfo { flex: 1; display: flex; flex-direction: column; }
-.umail { font-size: 12px; color: var(--text-secondary, #999); }
-.utime { font-size: 12px; color: var(--text-secondary, #999); }
-.nil { color: var(--text-secondary, #999); font-size: 13px; }
+.uinfo { flex: 1; display: flex; flex-direction: column; font-size: var(--fs-sm); }
+.umail { font-size: var(--fs-xs); color: var(--text-secondary); }
+.utime { font-size: var(--fs-xs); color: var(--text-disabled); }
+.nil { color: var(--text-disabled); font-size: var(--fs-sm); }
 </style>

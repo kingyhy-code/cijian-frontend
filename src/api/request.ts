@@ -1,7 +1,6 @@
 import axios, { type AxiosInstance, type AxiosResponse } from 'axios'
 import { ElMessage } from 'element-plus'
 import type { R } from '@/types'
-import { mockAdapter, isRealApi, MOCK_ENABLED } from '@/mock'
 
 declare module 'axios' {
   export interface AxiosRequestConfig {
@@ -15,17 +14,6 @@ const instance: AxiosInstance = axios.create({
   timeout: 180000,
   headers: { 'Content-Type': 'application/json' },
 })
-
-// ---- 演示 Mock 拦截（src/mock/index.ts 中 MOCK_ENABLED 开关）----
-// 白名单（/api/auth、/api/user、/api/agent、/api/ai）仍走真实后端，
-// 其余模块（书库/广场/后台/搜索/互动等）返回内存静态数据
-const defaultAdapter = axios.getAdapter(axios.defaults.adapter)
-instance.defaults.adapter = async (config) => {
-  if (MOCK_ENABLED && !isRealApi(config.url)) {
-    return mockAdapter(config as never)
-  }
-  return defaultAdapter(config)
-}
 
 /** 401 统一处理：清本地凭证并跳登录页（携带 redirect）；SSE 等非 axios 请求也复用 */
 export function handle401(message?: string) {

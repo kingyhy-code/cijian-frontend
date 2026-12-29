@@ -136,17 +136,20 @@ async function handleRegister() {
   align-items: center;
   justify-content: center;
   padding: 32px;
-  background: #5ba4e6;
+  background:
+    radial-gradient(900px 500px at 12% 0%, var(--accent-soft) 0%, transparent 60%),
+    radial-gradient(800px 500px at 100% 100%, var(--accent-amber-soft) 0%, transparent 55%),
+    var(--bg-page);
 }
 
 .register-card {
   display: flex;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: 20px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
   overflow: hidden;
-  width: 860px;
+  width: 880px;
   max-width: 95vw;
   height: 600px;
 }
@@ -155,7 +158,7 @@ async function handleRegister() {
 .card-left {
   width: 440px;
   flex-shrink: 0;
-  background: linear-gradient(160deg, #b8cfe0 0%, #c8dae8 35%, #d8e4ef 70%, #e8eef5 100%);
+  background: linear-gradient(160deg, #e6efe4 0%, #f1ede4 45%, #fbf3e6 100%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -176,33 +179,35 @@ async function handleRegister() {
 .logo {
   display: block;
   text-align: center;
-  font-family: 'ZCOOL XiaoWei', -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif;
-  font-size: 36px;
-  font-weight: 400;
+  font-family: var(--font-serif);
+  font-size: 34px;
+  font-weight: 600;
   color: var(--text-primary);
   text-decoration: none;
   margin-bottom: 12px;
   line-height: 1.2;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.12em;
 }
 
 .form-header { text-align: center; margin-bottom: 28px; }
-.form-header h1 { font-size: 22px; font-weight: 700; color: var(--text-primary); margin: 0 0 4px; letter-spacing: -0.02em; }
-.form-header p { font-size: 14px; color: var(--text-secondary); margin: 0; }
+.form-header h1 {
+  font-family: var(--font-serif);
+  font-size: 22px; font-weight: 600; color: var(--text-primary); margin: 0 0 4px;
+}
+.form-header p { font-size: var(--fs-sm); color: var(--text-secondary); margin: 0; }
 
 .form-body { display: flex; flex-direction: column; gap: 18px; }
 
 .field { display: flex; flex-direction: column; gap: 6px; }
-.field label { font-size: 14px; font-weight: 500; color: var(--text-primary); }
+.field label { font-size: var(--fs-sm); font-weight: 500; color: var(--text-secondary); }
 .field :deep(.el-input__wrapper) {
   height: 46px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg-card);
-  border: 1px solid #1A1A1A;
-  box-shadow: none !important;
+  box-shadow: 0 0 0 1px var(--border-strong) inset !important;
 }
-.field :deep(.el-input__wrapper:hover) { border-color: #555; }
-.field :deep(.el-input__wrapper.is-focus) { border-color: #1A1A1A; }
+.field :deep(.el-input__wrapper:hover) { box-shadow: 0 0 0 1px var(--text-disabled) inset !important; }
+.field :deep(.el-input__wrapper.is-focus) { box-shadow: 0 0 0 1px var(--accent) inset !important; }
 
 .pwd-field { position: relative; }
 .pwd-toggle {
@@ -211,12 +216,13 @@ async function handleRegister() {
 }
 .pwd-toggle:hover { color: var(--text-secondary); }
 
-.toggle { text-align: center; font-size: 14px; color: var(--text-secondary); margin-top: 24px; }
-.toggle a { color: var(--text-primary); font-weight: 500; text-decoration: none; }
+.toggle { text-align: center; font-size: var(--fs-sm); color: var(--text-secondary); margin-top: 24px; }
+.toggle a { color: var(--accent); font-weight: 500; text-decoration: none; }
 .toggle a:hover { text-decoration: underline; }
 
 @media (max-width: 720px) {
   .card-left { display: none; }
   .card-right { padding: 32px 24px; }
+  .register-card { height: auto; }
 }
 </style>

@@ -1,30 +1,43 @@
 <template>
-  <div class="reader-page" v-loading="loading">
+  <div class="reader-page" :data-theme="theme" v-loading="loading">
     <template v-if="book">
-      <div class="reader-head">
-        <el-button text @click="$router.push('/library')">← 返回书库</el-button>
-        <div class="reader-meta">
-          <h2>{{ book.title }}</h2>
-          <span class="reader-author">{{ book.author }} · {{ book.category }}</span>
+      <div class="reader-card">
+        <div class="reader-head">
+          <span class="reader-back" @click="$router.push('/library')">
+            <el-icon :size="18"><Back /></el-icon> 返回书库
+          </span>
+          <div class="reader-tools">
+            <button class="tool" @click="changeFontSize(-2)" title="减小字号">A-</button>
+            <span class="tool-val">{{ fontSize }}</span>
+            <button class="tool" @click="changeFontSize(2)" title="增大字号">A+</button>
+            <button class="tool" @click="toggleTheme" :title="theme === 'light' ? '夜间模式' : '日间模式'">
+              <el-icon :size="16"><Moon v-if="theme === 'light'" /><Sunny v-else /></el-icon>
+            </button>
+            <el-button type="primary" size="small" round @click="companionVisible = true">✦ 阅读伴侣</el-button>
+          </div>
         </div>
-        <el-button type="primary" plain size="small" @click="companionVisible = true">✦ 问 AI</el-button>
-      </div>
 
-      <div class="reader-body">
-        <p v-for="(para, i) in paragraphs" :key="i" class="reader-para">{{ para }}</p>
+        <header class="reader-title">
+          <h1>{{ book.title }}</h1>
+          <p class="reader-author">{{ book.author }} · {{ book.category }}</p>
+        </header>
+
+        <div class="reader-body" :style="{ fontSize: fontSize + 'px' }">
+          <p v-for="(para, i) in paragraphs" :key="i" class="reader-para">{{ para }}</p>
+        </div>
       </div>
 
       <!-- 阅读伴侣：对话式导读（chatStream 流式） -->
-      <el-drawer v-model="companionVisible" title="✦ 阅读伴侣" size="380px">
+      <el-drawer v-model="companionVisible" title="✦ 阅读伴侣" size="400px">
         <div class="companion-box">
           <div class="companion-msgs" ref="msgBox">
+            <div v-if="!messages.length && !streaming" class="empty-hint">
+              问问教练这段文字的写作背景、技法或赏析角度
+            </div>
             <div v-for="(m, i) in messages" :key="i" class="c-msg" :class="{ me: m.role === 'user' }">
               {{ m.content }}
             </div>
             <div v-if="streaming" class="c-msg">{{ streaming }}</div>
-            <div v-if="!messages.length && !streaming" class="empty-hint">
-              问问教练这段文字的写作背景、技法或赏析角度
-            </div>
           </div>
           <div class="companion-input">
             <el-input v-model="question" placeholder="想问点什么…" :disabled="asking" @keydown.enter="ask" />
@@ -41,6 +54,7 @@ import { ref, computed, nextTick, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { getBookDetail, type BookDetail } from '@/api/book'
 import { guideChatCompanion } from '@/api/ai'
+import { Back, Moon, Sunny } from '@element-plus/icons-vue'
 
 const route = useRoute()
 const bookId = Number(route.params.id)
@@ -48,6 +62,18 @@ const book = ref<BookDetail | null>(null)
 const loading = ref(false)
 
 const paragraphs = computed(() => (book.value?.content || '').split('\n\n').filter(p => p.trim()))
+
+// ── 阅读设置：与作品阅读页共用同一份本地偏好 ──
+const theme = ref(localStorage.getItem('reader-theme') || 'light')
+const fontSize = ref(Number(localStorage.getItem('reader-fontsize')) || 18)
+function toggleTheme() {
+  theme.value = theme.value === 'light' ? 'dark' : 'light'
+  localStorage.setItem('reader-theme', theme.value)
+}
+function changeFontSize(delta: number) {
+  fontSize.value = Math.max(12, Math.min(28, fontSize.value + delta))
+  localStorage.setItem('reader-fontsize', String(fontSize.value))
+}
 
 const companionVisible = ref(false)
 const messages = ref<{ role: string; content: string }[]>([])
@@ -99,17 +125,99 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.reader-page { max-width: 760px; margin: 0 auto; padding: 24px 20px 60px; }
-.reader-head { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; }
-.reader-meta { flex: 1; }
-.reader-meta h2 { margin: 0 0 4px; font-size: 22px; }
-.reader-author { color: var(--text-secondary, #888); font-size: 13px; }
-.reader-body { line-height: 2; font-size: 16px; }
-.reader-para { text-indent: 2em; margin: 0 0 18px; }
+.reader-page {
+  --rd-bg: var(--bg-page);
+  --rd-card: var(--bg-card);
+  --rd-text: var(--text-primary);
+  --rd-secondary: var(--text-secondary);
+  --rd-border: var(--border-color);
+  min-height: calc(100vh - var(--topbar-h));
+  background: var(--rd-bg);
+  padding: 32px 20px 72px;
+  transition: background 0.3s;
+}
+.reader-page[data-theme="dark"] {
+  --rd-bg: #1c1b19;
+  --rd-card: #24221f;
+  --rd-text: #d8d4cb;
+  --rd-secondary: #8d887d;
+  --rd-border: #38352f;
+}
+
+.reader-card {
+  max-width: 780px;
+  margin: 0 auto;
+  background: var(--rd-card);
+  border: 1px solid var(--rd-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: 20px 48px 56px;
+  transition: background 0.3s, border-color 0.3s;
+}
+
+.reader-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding-bottom: 16px; border-bottom: 1px solid var(--rd-border);
+}
+.reader-back {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: var(--fs-sm); color: var(--rd-secondary); cursor: pointer;
+}
+.reader-back:hover { color: var(--accent); }
+.reader-tools { display: flex; align-items: center; gap: 6px; }
+.tool {
+  height: 28px; min-width: 28px; padding: 0 6px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--rd-border); border-radius: var(--radius-sm);
+  background: transparent; color: var(--rd-secondary);
+  font-size: var(--fs-xs); cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+.tool:hover { border-color: var(--accent); color: var(--accent); }
+.tool-val { font-size: var(--fs-xs); color: var(--rd-secondary); min-width: 22px; text-align: center; }
+
+.reader-title { text-align: center; margin: 36px 0 32px; }
+.reader-title h1 {
+  font-family: var(--font-serif);
+  font-size: 30px; font-weight: 600; color: var(--rd-text);
+  margin: 0 0 10px; line-height: 1.4;
+}
+.reader-author { margin: 0; font-size: var(--fs-sm); color: var(--rd-secondary); }
+
+.reader-body {
+  font-family: var(--font-serif);
+  line-height: 2;
+  color: var(--rd-text);
+}
+.reader-para { text-indent: 2em; margin: 0 0 1.2em; }
+
+/* ── 阅读伴侣 ── */
 .companion-box { display: flex; flex-direction: column; height: 100%; }
 .companion-msgs { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; }
-.c-msg { background: var(--el-fill-color-light, #f5f7fa); padding: 10px 12px; border-radius: 10px; font-size: 14px; white-space: pre-wrap; }
-.c-msg.me { background: var(--el-color-primary-light-9, #ecf5ff); align-self: flex-end; max-width: 85%; }
-.companion-input { display: flex; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border-color, #eee); }
-.empty-hint { text-align: center; color: var(--text-secondary, #999); padding: 24px 0; font-size: 13px; }
+.c-msg {
+  max-width: 88%;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: var(--fs-base);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.c-msg.me {
+  align-self: flex-end;
+  background: var(--accent);
+  color: var(--text-inverse);
+  border-bottom-right-radius: var(--radius-xs);
+}
+.c-msg:not(.me) { border-bottom-left-radius: var(--radius-xs); }
+.companion-input { display: flex; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border-color); }
+
+@media (max-width: 768px) {
+  .reader-page { padding: 16px 12px 56px; }
+  .reader-card { padding: 16px 20px 40px; border-radius: var(--radius-md); }
+  .reader-title { margin: 24px 0 20px; }
+  .reader-title h1 { font-size: 24px; }
+}
 </style>

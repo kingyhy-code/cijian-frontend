@@ -5,15 +5,21 @@
       <div class="topbar-inner">
         <!-- 左侧：Logo + 导航 -->
         <div class="topbar-left">
-          <img src="/logo.png" class="brand-icon" @click="$router.push('/')" alt="辞间" />
+          <span class="hamburger" @click="mobileMenu = true" title="菜单">
+            <el-icon :size="20"><Menu /></el-icon>
+          </span>
 
+          <img src="/logo.png" class="brand-icon" @click="$router.push('/')" alt="辞间" />
           <router-link to="/" class="logo">辞间</router-link>
 
           <nav class="nav-links">
-            <router-link to="/library" class="nav-link" :class="{ active: route.path.startsWith('/library') }">书库</router-link>
-            <router-link to="/square" class="nav-link" :class="{ active: route.path.startsWith('/square') }">广场</router-link>
-            <router-link to="/wenzi" class="nav-link" :class="{ active: route.path.startsWith('/wenzi') }">问字</router-link>
-            <router-link to="/study" class="nav-link" :class="{ active: route.path.startsWith('/study') }">学习</router-link>
+            <router-link
+              v-for="n in navs"
+              :key="n.path"
+              :to="n.path"
+              class="nav-link"
+              :class="{ active: isActive(n.path) }"
+            >{{ n.label }}</router-link>
           </nav>
         </div>
 
@@ -21,22 +27,22 @@
         <div class="topbar-center">
           <el-input
             v-model="searchQ"
-            placeholder="搜索书库..."
-            size="default"
+            placeholder="搜索书库名篇…"
             clearable
             @keyup.enter="goSearch"
             :prefix-icon="Search"
           />
         </div>
 
-        <!-- 右侧：操作图标 -->
+        <!-- 右侧：操作 -->
         <div class="topbar-right">
           <template v-if="userStore.isLoggedIn">
-            <span class="icon-btn" title="写作品" @click="$router.push('/write')">
-              <el-icon :size="20"><Edit /></el-icon>
-            </span>
+            <router-link to="/write" class="write-btn">
+              <el-icon :size="16"><Edit /></el-icon>
+              <span>写作</span>
+            </router-link>
             <el-dropdown trigger="click">
-              <el-avatar :size="32" :src="userStore.userInfo?.avatarUrl" class="avatar-btn">
+              <el-avatar :size="34" :src="userStore.userInfo?.avatarUrl" class="avatar-btn">
                 {{ userStore.userInfo?.nickname?.charAt(0) }}
               </el-avatar>
               <template #dropdown>
@@ -44,7 +50,7 @@
                   <el-dropdown-item @click="$router.push('/drafts')">草稿箱</el-dropdown-item>
                   <el-dropdown-item @click="$router.push(`/profile/${userStore.userInfo?.id}`)">个人空间</el-dropdown-item>
                   <el-dropdown-item @click="$router.push('/settings')">设置</el-dropdown-item>
-                  <el-dropdown-item v-if="userStore.isAdmin" @click="$router.push('/admin')">运营后台</el-dropdown-item>
+                  <el-dropdown-item v-if="userStore.isAdmin" divided @click="$router.push('/admin')">运营后台</el-dropdown-item>
                   <el-dropdown-item divided @click="handleLogout">退出登录</el-dropdown-item>
                 </el-dropdown-menu>
               </template>
@@ -58,6 +64,33 @@
       </div>
     </header>
 
+    <!-- ====== 移动端抽屉菜单 ====== -->
+    <el-drawer v-model="mobileMenu" direction="ltr" size="260px" :with-header="false">
+      <div class="m-menu">
+        <div class="m-brand">
+          <img src="/logo.png" alt="辞间" />
+          <span>辞间</span>
+        </div>
+        <el-input
+          v-model="searchQ"
+          placeholder="搜索书库名篇…"
+          clearable
+          @keyup.enter="goSearch(); mobileMenu = false"
+          :prefix-icon="Search"
+        />
+        <nav class="m-nav">
+          <router-link
+            v-for="n in navs"
+            :key="n.path"
+            :to="n.path"
+            class="m-nav-link"
+            :class="{ active: isActive(n.path) }"
+            @click="mobileMenu = false"
+          >{{ n.label }}</router-link>
+        </nav>
+      </div>
+    </el-drawer>
+
     <!-- ====== 主内容区 ====== -->
     <main class="content">
       <router-view v-slot="{ Component }">
@@ -66,7 +99,6 @@
         </keep-alive>
       </router-view>
     </main>
-
   </div>
 </template>
 
@@ -74,12 +106,24 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
-import { Search, Edit } from '@element-plus/icons-vue'
+import { Search, Edit, Menu } from '@element-plus/icons-vue'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const searchQ = ref('')
+const mobileMenu = ref(false)
+
+const navs = [
+  { path: '/library', label: '书库' },
+  { path: '/square', label: '广场' },
+  { path: '/wenzi', label: '问字' },
+  { path: '/study', label: '学习' },
+]
+
+function isActive(path: string) {
+  return route.path === path || route.path.startsWith(path + '/')
+}
 
 /** 登录/注册链接带上当前路径，登录后能回到原页面 */
 const loginLink = computed(() => ({
@@ -105,124 +149,106 @@ function goSearch() {
 /* ====== 顶部导航栏 ====== */
 .topbar {
   position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
-  height: 64px; background: var(--bg-card);
+  height: var(--topbar-h);
+  background: rgba(255, 253, 249, 0.92);
+  backdrop-filter: saturate(1.4) blur(12px);
+  -webkit-backdrop-filter: saturate(1.4) blur(12px);
   border-bottom: 1px solid var(--border-color);
 }
 .topbar-inner {
   width: 100%; height: 100%;
-  display: flex; align-items: center; justify-content: space-between; padding: 0 32px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 0 32px;
 }
 
 /* 左侧 */
-.topbar-left { display: flex; align-items: center; gap: 14px; }
-.logo {
-  font-size: 24px; font-weight: 600; color: var(--text-primary);
-  text-decoration: none; white-space: nowrap; letter-spacing: 0.04em;
+.topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.hamburger {
+  display: none; align-items: center; justify-content: center;
+  width: 36px; height: 36px; border-radius: var(--radius-sm);
+  color: var(--text-secondary); cursor: pointer;
 }
-.brand-icon { cursor: pointer; height: 84px; width: auto; object-fit: contain; }
+.hamburger:hover { background: var(--bg-hover); color: var(--text-primary); }
 
-.nav-links { display: flex; gap: 8px; }
-.nav-link {
-  padding: 10px 20px; border-radius: var(--radius-sm); font-size: 17px;
-  color: var(--text-secondary); text-decoration: none; white-space: nowrap;
-  transition: color 0.1s, background 0.1s;
+.brand-icon { cursor: pointer; height: 34px; width: auto; object-fit: contain; flex-shrink: 0; }
+.logo {
+  font-family: var(--font-serif);
+  font-size: 22px; font-weight: 600; color: var(--text-primary);
+  text-decoration: none; white-space: nowrap; letter-spacing: 0.08em;
+  margin-right: 8px;
 }
-.nav-link:hover { color: var(--text-primary); background: rgba(0,0,0,0.03); }
-.nav-link.active { color: var(--text-primary); font-weight: 500; }
+
+.nav-links { display: flex; gap: 2px; }
+.nav-link {
+  padding: 7px 14px; border-radius: var(--radius-sm); font-size: var(--fs-base);
+  color: var(--text-secondary); text-decoration: none; white-space: nowrap;
+  transition: color 0.15s, background 0.15s;
+}
+.nav-link:hover { color: var(--text-primary); background: var(--bg-hover); }
+.nav-link.active { color: var(--accent); background: var(--accent-soft); font-weight: 500; }
 
 /* 中间搜索 */
-.topbar-center { width: 320px; flex-shrink: 0; }
+.topbar-center { width: 300px; flex-shrink: 0; }
 .topbar-center :deep(.el-input__wrapper) {
-  border-radius: 20px; background: var(--bg-page); border: 1px solid var(--border-color); box-shadow: none;
+  border-radius: var(--radius-full);
+  background: var(--bg-subtle);
+  box-shadow: none;
+  transition: background 0.15s, box-shadow 0.15s;
 }
+.topbar-center :deep(.el-input__wrapper.is-focus) {
+  background: var(--bg-card);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+.topbar-center :deep(.el-input__inner) { height: 36px; font-size: var(--fs-base); }
 
 /* 右侧 */
-.topbar-right { display: flex; align-items: center; gap: 8px; }
-.icon-btn {
-  display: flex; align-items: center; justify-content: center;
-  width: 42px; height: 42px; border-radius: var(--radius-sm);
-  color: var(--text-secondary); cursor: pointer;
-  transition: color 0.1s, background 0.1s;
+.topbar-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.write-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 34px; padding: 0 14px; border-radius: var(--radius-full);
+  background: var(--accent); color: var(--text-inverse);
+  font-size: var(--fs-sm); font-weight: 500; white-space: nowrap;
+  transition: background 0.15s;
 }
-.icon-btn:hover { color: var(--text-primary); background: rgba(0,0,0,0.04); }
-.avatar-btn { cursor: pointer; }
+.write-btn:hover { background: var(--accent-hover); }
+.avatar-btn { cursor: pointer; border: 1px solid var(--border-color); }
 
 .login-link, .register-link {
-  font-size: 17px; text-decoration: none; padding: 10px 20px; border-radius: var(--radius-sm);
+  font-size: var(--fs-base); text-decoration: none;
+  height: 34px; padding: 0 16px; border-radius: var(--radius-full);
+  display: inline-flex; align-items: center;
 }
 .login-link { color: var(--text-secondary); }
-.login-link:hover { color: var(--text-primary); }
-.register-link { color: var(--bg-card); background: var(--text-primary); }
-.register-link:hover { opacity: 0.85; }
+.login-link:hover { color: var(--text-primary); background: var(--bg-hover); }
+.register-link { color: var(--text-inverse); background: var(--accent); font-weight: 500; }
+.register-link:hover { background: var(--accent-hover); }
 
 /* ====== 主内容区 ====== */
-.content { padding-top: 64px; }
+.content { padding-top: var(--topbar-h); }
 
-/* ====== 通知面板 ====== */
-.notif-overlay {
-  position: fixed; inset: 0; z-index: 2000;
-  display: flex; justify-content: center; align-items: flex-start; padding-top: 80px;
+/* ====== 移动端抽屉 ====== */
+.m-menu { display: flex; flex-direction: column; gap: 18px; padding: 8px 4px; }
+.m-brand { display: flex; align-items: center; gap: 8px; }
+.m-brand img { height: 34px; width: auto; }
+.m-brand span { font-family: var(--font-serif); font-size: 20px; font-weight: 600; letter-spacing: 0.08em; }
+.m-nav { display: flex; flex-direction: column; gap: 2px; }
+.m-nav-link {
+  padding: 10px 12px; border-radius: var(--radius-sm);
+  font-size: var(--fs-base); color: var(--text-secondary);
 }
-.notif-overlay::before { content: ''; position: absolute; inset: 0; background: rgba(26,26,26,0.15); }
-.notif-panel {
-  position: relative; width: 700px; max-width: 95vw; height: 560px;
-  max-height: calc(100vh - 120px); background: var(--bg-card);
-  border: 1px solid var(--border-color); border-radius: var(--radius-md);
-  box-shadow: 0 4px 24px rgba(0,0,0,0.08); display: flex; flex-direction: column; overflow: hidden;
+.m-nav-link:hover { background: var(--bg-hover); color: var(--text-primary); }
+.m-nav-link.active { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+
+@media (max-width: 1024px) {
+  .topbar-center { width: 220px; }
 }
-.notif-panel-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--border-color); flex-shrink: 0; }
-.notif-panel-title { font-size: 16px; font-weight: 600; color: var(--text-primary); }
-.notif-panel-close { cursor: pointer; color: var(--text-disabled); padding: 4px; border-radius: var(--radius-sm); }
-.notif-panel-close:hover { color: var(--text-primary); background: rgba(0,0,0,0.04); }
-
-.notif-tabs { display: flex; gap: 2px; padding: 12px 20px; flex-wrap: wrap; flex-shrink: 0; border-bottom: 1px solid var(--border-color); }
-.notif-tab { padding: 4px 12px; border-radius: 20px; font-size: 13px; color: var(--text-secondary); cursor: pointer; transition: all 0.1s; }
-.notif-tab:hover { color: var(--text-primary); background: rgba(0,0,0,0.03); }
-.notif-tab.active { color: var(--text-primary); background: rgba(0,0,0,0.06); font-weight: 600; }
-.notif-tab em { font-style: normal; font-size: 11px; color: var(--text-primary); margin-left: 2px; }
-
-.notif-list { display: flex; flex-direction: column; gap: 2px; flex: 1; overflow-y: auto; padding: 0 20px 12px; }
-.notif-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--radius-sm); cursor: pointer; }
-.notif-item:hover { background: rgba(0,0,0,0.02); }
-.notif-item.unread { background: rgba(217,119,6,0.04); }
-.notif-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.notif-text { font-size: 13px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.notif-text b { color: var(--text-primary); }
-.notif-time { font-size: 11px; color: var(--text-disabled); }
-.notif-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-rouge); flex-shrink: 0; }
-.notif-footer { padding: 8px 20px; display: flex; justify-content: flex-end; border-top: 1px solid var(--border-color); }
-
-.msg-panel { display: flex; flex: 1; min-height: 0; border-top: 1px solid var(--border-color); }
-.msg-left { width: 200px; flex-shrink: 0; border-right: 1px solid var(--border-color); overflow-y: auto; display: flex; flex-direction: column; background: var(--bg-page); }
-.msg-left-head { padding: 12px; font-size: 13px; font-weight: 600; color: var(--text-disabled); flex-shrink: 0; }
-.msg-user { display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; }
-.msg-user:hover { background: rgba(0,0,0,0.02); }
-.msg-user.active { background: rgba(217,119,6,0.06); }
-.msg-user-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
-.msg-user-name { font-size: 13px; color: var(--text-primary); font-weight: 500; }
-.msg-user-preview { font-size: 12px; color: var(--text-disabled); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.msg-right { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--bg-card); }
-.msg-right-head { display: flex; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border-color); flex-shrink: 0; font-size: 14px; font-weight: 600; color: var(--text-primary); background: var(--bg-page); }
-.msg-right-body { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
-.msg-bubble { display: flex; }
-.msg-bubble.me { justify-content: flex-end; }
-.bubble-text { max-width: 75%; padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.55; word-break: break-word; background: #F0F0F0; color: var(--text-primary); }
-.msg-bubble.me .bubble-text { background: #1A1A1A; color: #FFF; border-bottom-right-radius: 4px; }
-.msg-bubble:not(.me) .bubble-text { border-bottom-left-radius: 4px; }
-.msg-right-input { padding: 10px 14px; border-top: 1px solid var(--border-color); flex-shrink: 0; background: var(--bg-page); }
-.msg-right-input :deep(.el-input__wrapper) { border-radius: 20px; background: var(--bg-card); border: 1px solid var(--border-color); box-shadow: none !important; }
-.msg-send { color: #1A1A1A; cursor: pointer; font-size: 13px; font-weight: 600; padding: 2px 8px; border-radius: var(--radius-sm); }
-.msg-send:hover { background: rgba(0,0,0,0.06); }
-.msg-send:hover { background: rgba(217,119,6,0.08); }
-.msg-send { color: #1A1A1A; cursor: pointer; font-size: 13px; font-weight: 600; padding: 2px 8px; border-radius: var(--radius-sm); }
-.msg-send:hover { background: rgba(0,0,0,0.06); }
-.msg-right-empty { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--text-disabled); font-size: 14px; }
-
 @media (max-width: 768px) {
-  .topbar-inner { gap: 8px; padding: 0 12px; }
+  .topbar-inner { padding: 0 14px; gap: 10px; }
+  .hamburger { display: flex; }
   .nav-links { display: none; }
-  .topbar-center { max-width: 200px; }
-  .logo { font-size: 20px; }
+  .topbar-center { display: none; }
+  .logo { font-size: 19px; margin-right: 0; }
+  .write-btn span { display: none; }
+  .write-btn { padding: 0 10px; }
 }
 </style>

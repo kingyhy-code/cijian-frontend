@@ -1,8 +1,10 @@
 <template>
   <div class="page">
-    <div class="head">
-      <h2>草稿箱</h2>
-      <p class="sub">每次保存都会生成新版本，可在编辑器中查看历史版本并对比进步</p>
+    <div class="page-head">
+      <div>
+        <h2 class="page-title">草稿箱</h2>
+        <p class="page-sub">每次保存都会生成新版本，可在编辑器中查看历史版本并对比进步</p>
+      </div>
     </div>
     <div v-loading="loading">
       <div class="draft-list" v-if="drafts.length">
@@ -10,13 +12,13 @@
           <div class="draft-body">
             <h3>
               {{ d.title || '未命名草稿' }}
-              <span class="ver">共 {{ d.versionCount }} 版</span>
+              <span class="tag amber">共 {{ d.versionCount }} 版</span>
             </h3>
             <p class="draft-summary">{{ d.preview || '（暂无内容）' }}</p>
             <span class="draft-time">最近保存于 {{ formatDate(d.updatedAt) }}</span>
           </div>
           <div class="draft-actions" @click.stop>
-            <el-button size="small" type="primary" @click="openDraft(d)">继续编辑</el-button>
+            <el-button size="small" type="primary" round @click="openDraft(d)">继续编辑</el-button>
           </div>
         </div>
       </div>
@@ -57,24 +59,30 @@ onMounted(fetch)
 </script>
 
 <style scoped>
-.page { max-width: 720px; margin: 0 auto; padding: 48px 24px; }
-.head { margin-bottom: 24px; }
-.head h2 { font-size: 24px; font-weight: 700; color: #1a1a1a; margin: 0 0 6px; }
-.sub { font-size: 13px; color: #999; margin: 0; }
+.page { max-width: var(--content-narrow); }
 
-.draft-list { display: flex; flex-direction: column; }
+.draft-list { display: flex; flex-direction: column; gap: 12px; }
 .draft-row {
-  display: flex; align-items: center; gap: 14px; padding: 16px 0;
-  border-bottom: 1px solid #e8e8e8; cursor: pointer;
-  transition: background 0.15s;
+  display: flex; align-items: center; gap: 16px; padding: 18px 20px;
+  background: var(--bg-card); border: 1px solid var(--border-color);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
-.draft-row:hover { background: rgba(0,0,0,0.01); }
+.draft-row:hover { border-color: var(--border-strong); box-shadow: var(--shadow-md); transform: translateY(-2px); }
 
 .draft-body { flex: 1; min-width: 0; }
-.draft-body h3 { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; color: #2c2c2c; margin: 0 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ver { font-size: 12px; font-weight: 400; color: #b07a3a; background: #fbf3e6; border-radius: 10px; padding: 1px 8px; flex-shrink: 0; }
-.draft-summary { font-size: 13px; color: #999; margin: 0 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.draft-time { font-size: 12px; color: #bbb; }
+.draft-body h3 {
+  display: flex; align-items: center; gap: 10px;
+  font-family: var(--font-serif);
+  font-size: var(--fs-md); font-weight: 600; color: var(--text-primary);
+  margin: 0 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.draft-summary {
+  font-size: var(--fs-sm); color: var(--text-secondary); margin: 0 0 6px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.draft-time { font-size: var(--fs-xs); color: var(--text-disabled); }
 
 .draft-actions { display: flex; gap: 8px; flex-shrink: 0; }
 </style>

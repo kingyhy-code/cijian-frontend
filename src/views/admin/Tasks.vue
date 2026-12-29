@@ -173,39 +173,47 @@ onMounted(refreshAll)
 </script>
 
 <style scoped>
-.dash { display: flex; flex-direction: column; gap: 20px; }
-.stats { display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; }
-.stat { background: #fff; border: 1px solid #eee9dd; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
-.stat .n { font-size: 20px; font-weight: 700; color: #1a1a1a; }
-.stat .l { font-size: 12px; color: #999; }
-.stat.ok .n { color: #6b8e6e; }
-.stat.warn .n { color: #d97706; }
-.stat.err .n { color: #c27b7b; }
+.dash { display: flex; flex-direction: column; gap: 18px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.stat {
+  background: var(--bg-card); border: 1px solid var(--border-color);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-sm);
+  padding: 16px 18px; display: flex; flex-direction: column; gap: 4px;
+}
+.stat .n { font-size: 24px; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.stat .l { font-size: var(--fs-xs); color: var(--text-secondary); }
+.stat.ok .n { color: var(--accent); }
+.stat.warn .n { color: var(--accent-amber); }
+.stat.err .n { color: var(--accent-rouge); }
 
-.row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-.card { background: #fff; border: 1px solid #eee9dd; border-radius: 10px; padding: 16px 20px; }
-.card h3 { margin: 0 0 12px; font-size: 15px; color: #1a1a1a; }
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.card {
+  background: var(--bg-card); border: 1px solid var(--border-color);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-sm); padding: 18px 20px;
+}
+.card h3 { margin: 0 0 14px; font-size: var(--fs-base); font-family: var(--font-serif); color: var(--text-primary); }
 
-.bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: #f0ece1; }
-.seg.ok { background: #6b8e6e; }
-.seg.warn { background: #e0a94e; }
-.seg.err { background: #c27b7b; }
-.legend { display: flex; gap: 16px; margin-top: 10px; font-size: 12px; color: #666; }
+.bar { display: flex; height: 10px; border-radius: var(--radius-full); overflow: hidden; background: var(--bg-subtle); }
+.seg { min-width: 2px; }
+.seg.ok { background: var(--accent); }
+.seg.warn { background: var(--accent-amber); }
+.seg.err { background: var(--accent-rouge); }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; font-size: var(--fs-xs); color: var(--text-secondary); }
 .legend span { display: inline-flex; align-items: center; gap: 5px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-.dot.ok { background: #6b8e6e; }
-.dot.warn { background: #e0a94e; }
-.dot.err { background: #c27b7b; }
+.dot.ok { background: var(--accent); }
+.dot.warn { background: var(--accent-amber); }
+.dot.err { background: var(--accent-rouge); }
 
-.trend { display: flex; align-items: flex-end; gap: 10px; height: 120px; }
-.trend-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; }
-.trend-bar { width: 60%; max-width: 36px; background: linear-gradient(180deg, #a99bd8, #8b7dd6); border-radius: 4px 4px 2px 2px; min-height: 4px; }
-.trend-date { font-size: 11px; color: #999; }
+.type-row { display: flex; justify-content: space-between; padding: 8px 0; font-size: var(--fs-sm); color: var(--text-secondary); border-bottom: 1px dashed var(--border-color); }
+.type-row:last-child { border-bottom: none; }
+.type-n { font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 
-.list-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.list-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .list-head h3 { margin: 0; }
 .filters { display: flex; gap: 8px; }
-.retry-hit { color: #d97706; font-weight: 600; }
-.pager { display: flex; justify-content: flex-end; margin-top: 12px; }
-.tip { margin: 12px 0 0; font-size: 12px; color: #b0a99a; }
+.retry-hit { color: var(--accent-amber); font-weight: 600; }
+.pager { display: flex; justify-content: flex-end; margin-top: 14px; }
+.tip { margin: 14px 0 0; font-size: var(--fs-xs); color: var(--text-disabled); }
+.nil { color: var(--text-disabled); font-size: var(--fs-sm); }
 </style>

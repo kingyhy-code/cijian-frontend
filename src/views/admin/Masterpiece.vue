@@ -102,12 +102,20 @@ async function del(id: number) {
 </script>
 
 <style scoped>
-.page h2 { font-size: 22px; font-weight: 700; color: #e0e0e0; margin: 0 0 20px; }
+.page { max-width: none; padding: 0; }
+.page h2 { font-family: var(--font-serif); font-size: 22px; font-weight: 600; color: var(--text-primary); margin: 0 0 20px; }
 .toolbar { margin-bottom: 16px; display: flex; align-items: center; }
-.list { display: flex; flex-direction: column; gap: 8px; }
-.item { display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,0.06); border-radius: 10px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); padding: 16px 20px; border: 1px solid rgba(255,255,255,0.12); }
-.info h3 { font-size: 15px; font-weight: 600; color: #e0e0e0; margin: 0 0 4px; }
-.author { font-weight: 400; color: #E6A23C; font-size: 13px; margin-left: 6px; }
-.meta { font-size: 12px; color: #666; }
+.list { display: flex; flex-direction: column; gap: 10px; }
+.item {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  background: var(--bg-card); border: 1px solid var(--border-color);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-sm);
+  padding: 16px 20px; transition: border-color 0.15s, box-shadow 0.15s;
+}
+.item:hover { border-color: var(--border-strong); box-shadow: var(--shadow-md); }
+.info { min-width: 0; }
+.info h3 { font-size: 15px; font-weight: 600; color: var(--text-primary); margin: 0 0 4px; }
+.author { font-weight: 400; color: var(--accent-amber); font-size: 13px; margin-left: 6px; }
+.meta { font-size: 12px; color: var(--text-disabled); }
 .actions { display: flex; gap: 8px; flex-shrink: 0; }
 </style>

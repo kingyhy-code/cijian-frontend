@@ -42,7 +42,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { DataAnalysis, Checked, Warning, User, Back, Medal, Collection, Monitor } from '@element-plus/icons-vue'
+import { DataAnalysis, User, Back, Medal, Monitor } from '@element-plus/icons-vue'
 
 const route = useRoute()
 const titles: Record<string, string> = {
@@ -52,43 +52,48 @@ const pageTitle = computed(() => titles[route.name as string] || '运营后台')
 </script>
 
 <style scoped>
-.admin-shell { display: flex; min-height: 100vh; }
+.admin-shell { display: flex; min-height: 100vh; background: var(--bg-page); }
 
 .sidebar {
   width: 220px; flex-shrink: 0;
-  background: #1A1A1A; color: #FFF;
+  background: #262420; color: #FFF;
   display: flex; flex-direction: column;
   padding: 24px 16px 16px;
-  border-right: 1px solid #333;
 }
 .brand {
   display: flex; align-items: center; gap: 8px;
   color: #FFF; text-decoration: none;
-  font-size: 16px; font-weight: 600; margin-bottom: 32px; padding: 0 8px;
+  font-family: var(--font-serif);
+  font-size: 17px; font-weight: 600; letter-spacing: 0.06em;
+  margin-bottom: 32px; padding: 0 8px;
 }
 .nav { display: flex; flex-direction: column; gap: 2px; flex: 1; }
 .nav-item {
   display: flex; align-items: center; gap: 10px;
   padding: 10px 12px; border-radius: var(--radius-sm);
-  color: rgba(255, 255, 255, 0.5); text-decoration: none; font-size: 14px;
+  color: rgba(255, 255, 255, 0.55); text-decoration: none; font-size: 14px;
+  transition: color 0.15s, background 0.15s;
 }
-.nav-item:hover { color: #FFF; background: rgba(255, 255, 255, 0.06); }
-.nav-item.active { color: #FFF; background: var(--accent-amber); }
+.nav-item:hover { color: #FFF; background: rgba(255, 255, 255, 0.07); }
+.nav-item.active { color: #FFF; background: var(--accent); font-weight: 500; }
 .sidebar-footer { padding: 0 8px; }
 .back-link {
   display: flex; align-items: center; gap: 6px;
-  color: rgba(255, 255, 255, 0.3); text-decoration: none; font-size: 13px;
+  color: rgba(255, 255, 255, 0.4); text-decoration: none; font-size: 13px;
 }
-.back-link:hover { color: rgba(255, 255, 255, 0.6); }
+.back-link:hover { color: rgba(255, 255, 255, 0.75); }
 
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .topbar {
-  background: var(--bg-page);
+  background: var(--bg-card);
   border-bottom: 1px solid var(--border-color);
-  padding: 16px 32px;
+  padding: 18px 32px;
 }
-.topbar h1 { font-size: 20px; font-weight: 600; color: var(--text-primary); margin: 0; }
-.content { flex: 1; padding: 32px; }
+.topbar h1 {
+  font-family: var(--font-serif);
+  font-size: 20px; font-weight: 600; color: var(--text-primary); margin: 0;
+}
+.content { flex: 1; padding: 28px 32px 48px; }
 
 @media (max-width: 768px) {
   .admin-shell { flex-direction: column; }

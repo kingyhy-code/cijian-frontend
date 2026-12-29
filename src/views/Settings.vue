@@ -68,15 +68,19 @@ async function handleLogout() {
 </script>
 
 <style scoped>
-.page { }
-.page h2 { font-size: 24px; font-weight: 600; color: var(--text-primary); margin: 0 0 20px; }
+.page { max-width: var(--content-narrow); }
+.page h2 {
+  font-family: var(--font-serif); font-size: var(--fs-xl); font-weight: 600;
+  color: var(--text-primary); margin: 0 0 24px;
+}
 .card {
   background: var(--bg-card); border: 1px solid var(--border-color);
   border-radius: var(--radius-md); padding: 24px; margin-bottom: 16px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-sm);
 }
-.card h3 { font-size: 16px; font-weight: 600; color: var(--text-primary); margin: 0 0 16px; }
+.card h3 { font-family: var(--font-serif); font-size: var(--fs-md); font-weight: 600; color: var(--text-primary); margin: 0 0 18px; }
 .form { display: flex; flex-direction: column; gap: 16px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
-.field label { font-size: 14px; font-weight: 500; color: var(--text-primary); }
+.field label { font-size: var(--fs-sm); font-weight: 500; color: var(--text-secondary); }
+.form :deep(.el-button) { align-self: flex-start; }
 </style>

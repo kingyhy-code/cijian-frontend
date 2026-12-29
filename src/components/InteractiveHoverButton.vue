@@ -46,19 +46,19 @@ defineEmits<{ click: [] }>()
   position: relative;
   cursor: pointer;
   overflow: hidden;
-  border-radius: 9999px;
-  border: 1px solid #1A1A1A;
-  background: #fff;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--accent);
+  background: var(--bg-card);
   padding: 0 24px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--accent);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   transition: border-color 0.15s;
 }
 .hover-btn:hover:not(:disabled) {
-  border-color: #1a1a1a;
+  border-color: var(--accent-hover);
 }
 .hover-btn:disabled {
   opacity: 0.6;
@@ -88,9 +88,9 @@ defineEmits<{ click: [] }>()
   align-items: center;
   justify-content: center;
   gap: 6px;
-  background: #1A1A1A;
-  color: #fff;
-  border-radius: 9999px;
+  background: var(--accent);
+  color: var(--text-inverse);
+  border-radius: var(--radius-full);
   opacity: 0;
   transition: all 0.3s;
 }

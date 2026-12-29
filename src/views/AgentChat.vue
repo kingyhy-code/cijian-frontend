@@ -56,7 +56,13 @@
           <div class="chat-messages" ref="chatBox">
             <div v-for="(m, i) in chat" :key="i" class="msg" :class="{ user: m.role === 'user' }">
               <img v-if="m.role !== 'user'" src="/ai-mascot.png" class="msg-avatar" alt="教练" />
-              <span class="msg-bubble" v-html="renderMd(m.content)" />
+              <div class="msg-col">
+                <span class="msg-bubble" v-html="renderMd(m.content)" />
+                <div class="msg-meta">
+                  <span v-if="m.time">{{ m.time }}</span>
+                  <button class="copy-btn" @click="copyMsg(m.content)">复制</button>
+                </div>
+              </div>
             </div>
             <div v-if="!chat.length" class="empty-chat">
               <img src="/ai-mascot.png" class="empty-img" alt="教练" />
@@ -66,8 +72,10 @@
             </div>
             <div v-if="loading" class="msg">
               <img src="/ai-mascot.png" class="msg-avatar" alt="教练" />
-              <span v-if="streaming" class="msg-bubble" v-html="renderMd(streaming)" />
-              <span v-else class="thinking">思考中...</span>
+              <div class="msg-col">
+                <span v-if="streaming" class="msg-bubble" v-html="renderMd(streaming)" />
+                <span v-else class="thinking">思考中…</span>
+              </div>
             </div>
           </div>
 
@@ -127,8 +135,23 @@ const input = ref('')
 const loading = ref(false)
 /** 流式生成中的回复（SSE 增量拼接）；文档批改等待期也复用此气泡 */
 const streaming = ref('')
-const chat = ref<{ role: string; content: string }[]>([])
+const chat = ref<{ role: string; content: string; time?: string }[]>([])
 const chatBox = ref<HTMLElement>()
+
+/** 当前时间 HH:mm，用于气泡下方的时间戳 */
+function nowTime() {
+  const d = new Date()
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+async function copyMsg(text: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    ElMessage.success('已复制')
+  } catch {
+    ElMessage.warning('复制失败，请手动选择复制')
+  }
+}
 
 function mapRole(role: string): 'user' | 'assistant' {
   return role === 'USER' ? 'user' : 'assistant'
@@ -152,7 +175,7 @@ async function selectConversation(id: number) {
   writingMode.value = false
   try {
     const r = await listConversationMessages(id)
-    chat.value = (r.data || []).map(m => ({ role: mapRole(m.role), content: m.content }))
+    chat.value = (r.data || []).map(m => ({ role: mapRole(m.role), content: m.content, time: fromNow(m.createdAt) }))
   } catch {
     chat.value = []
   }
@@ -229,7 +252,7 @@ async function streamReply(message: string): Promise<string | null> {
     loading.value = false
     if (streaming.value) {
       reply = streaming.value
-      chat.value.push({ role: 'assistant', content: reply })
+      chat.value.push({ role: 'assistant', content: reply, time: nowTime() })
     }
     streaming.value = ''
     await nextTick(() => scrollBottom())
@@ -272,7 +295,7 @@ async function send() {
     ElMessage.error('创建会话失败，请重试')
     return
   }
-  chat.value.push({ role: 'user', content: msg })
+  chat.value.push({ role: 'user', content: msg, time: nowTime() })
   input.value = ''
   await nextTick(() => scrollBottom())
 
@@ -311,7 +334,7 @@ async function submitWriting() {
   writingSubmitting.value = true
   const msg = `我完成了写作练习，请评阅：\n${text}`
   try {
-    chat.value.push({ role: 'user', content: msg })
+    chat.value.push({ role: 'user', content: msg, time: nowTime() })
     writingContent.value = ''
     writingMode.value = false
     await nextTick(() => scrollBottom())
@@ -361,7 +384,7 @@ async function onDocChange(e: Event) {
     return
   }
 
-  chat.value.push({ role: 'user', content: `📄 请批改文档：${file.name}` })
+  chat.value.push({ role: 'user', content: `📄 请批改文档：${file.name}`, time: nowTime() })
   loading.value = true
   streaming.value = '正在批改文档，请稍候…'
   await nextTick(() => scrollBottom())
@@ -389,10 +412,10 @@ async function onDocChange(e: Event) {
         ].join('\n')
       }
     }
-    chat.value.push({ role: 'assistant', content: md || '文档批改完成，详细报告可在「学习中心」查看。' })
+    chat.value.push({ role: 'assistant', content: md || '文档批改完成，详细报告可在「学习中心」查看。', time: nowTime() })
   } catch (err: any) {
     const msg = typeof err === 'string' ? err : (err?.message || '请稍后重试')
-    chat.value.push({ role: 'assistant', content: `文档批改失败：${msg}` })
+    chat.value.push({ role: 'assistant', content: `文档批改失败：${msg}`, time: nowTime() })
   } finally {
     loading.value = false
     streaming.value = ''
@@ -423,7 +446,7 @@ function scheduleScroll() {
 
 <style scoped>
 .wenzi-page {
-  display: flex; min-height: calc(100vh - 64px);
+  display: flex; min-height: calc(100vh - var(--topbar-h));
   background: var(--bg-page);
 }
 
@@ -437,26 +460,26 @@ function scheduleScroll() {
   display: flex; align-items: center; justify-content: space-between;
   padding: 0 4px 12px; flex-shrink: 0;
 }
-.side-title { font-size: 14px; font-weight: 600; color: var(--text-primary); }
-.conv-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.side-title { font-family: var(--font-serif); font-size: var(--fs-base); font-weight: 600; color: var(--text-primary); }
+.conv-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
 .conv-item {
   display: flex; flex-direction: column; gap: 4px;
-  padding: 10px 12px; border-radius: 8px; cursor: pointer;
+  padding: 10px 12px; border-radius: var(--radius-sm); cursor: pointer;
   transition: background 0.15s;
 }
-.conv-item:hover { background: rgba(0, 0, 0, 0.04); }
-.conv-item.active { background: rgba(0, 0, 0, 0.07); }
+.conv-item:hover { background: var(--bg-hover); }
+.conv-item.active { background: var(--accent-soft); }
 .conv-title {
-  font-size: 13px; color: var(--text-primary);
+  font-size: var(--fs-sm); color: var(--text-primary);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.conv-item.active .conv-title { color: var(--accent); font-weight: 500; }
 .conv-time { font-size: 11px; color: var(--text-disabled); }
-.empty-hint { font-size: 13px; color: var(--text-disabled); text-align: center; padding: 20px 0; line-height: 1.8; }
 
 /* ═══ 中央区 ═══ */
 .wenzi-center {
   flex: 1; min-width: 0; display: flex; flex-direction: column;
-  max-height: calc(100vh - 64px);
+  max-height: calc(100vh - var(--topbar-h));
 }
 .chat-area {
   flex: 1; display: flex; flex-direction: column; overflow: hidden;
@@ -464,78 +487,118 @@ function scheduleScroll() {
 }
 .chat-head {
   display: flex; align-items: center; gap: 10px;
-  padding: 16px 24px; border-bottom: 1px solid var(--border-color);
+  padding: 14px 24px; border-bottom: 1px solid var(--border-color);
   background: var(--bg-card); flex-shrink: 0;
-  font-weight: 600; font-size: 16px; color: var(--text-primary);
+  font-weight: 600; font-size: var(--fs-base); color: var(--text-primary);
 }
-.chat-head-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
-.chat-head-tip { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--text-disabled); }
+.chat-head-avatar { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
+.chat-head-tip { margin-left: auto; font-size: var(--fs-xs); font-weight: 400; color: var(--text-disabled); }
 
 .chat-messages {
   flex: 1; overflow-y: auto; padding: 24px;
-  display: flex; flex-direction: column; gap: 14px;
+  display: flex; flex-direction: column; gap: 18px;
 }
 
-.empty-chat {
-  text-align: center; padding: 80px 24px 40px;
+.empty-chat { text-align: center; padding: 72px 24px 40px; }
+.empty-img { width: 88px; height: 88px; object-fit: contain; margin: 0 auto 16px; }
+.empty-title {
+  font-family: var(--font-serif);
+  font-size: var(--fs-lg); font-weight: 600; color: var(--text-primary); margin-bottom: 12px;
 }
-.empty-img { width: 96px; height: 96px; object-fit: contain; margin-bottom: 16px; }
-.empty-title { font-size: 18px; font-weight: 600; color: var(--text-primary); margin-bottom: 12px; }
-.empty-chat p { color: var(--text-secondary); font-size: 14px; line-height: 2; margin: 0; }
+.empty-chat p { color: var(--text-secondary); font-size: var(--fs-sm); line-height: 2; margin: 0; }
 
-.msg { display: flex; align-items: flex-start; }
+.msg { display: flex; align-items: flex-start; gap: 10px; }
 .msg.user { justify-content: flex-end; }
-.msg-avatar { width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0; object-fit: cover; margin-right: 8px; margin-top: 2px; }
+.msg-avatar { width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0; object-fit: cover; margin-top: 2px; }
+.msg-col { display: flex; flex-direction: column; gap: 4px; max-width: 74%; min-width: 0; }
+.msg.user .msg-col { align-items: flex-end; }
 .msg-bubble {
-  max-width: 72%; padding: 10px 16px; border-radius: 12px; font-size: 15px; line-height: 1.65;
-  background: #f0f0f0; color: #1a1a1a; white-space: pre-wrap; word-break: break-word;
+  padding: 12px 16px; border-radius: var(--radius-md);
+  font-size: var(--fs-base); line-height: 1.75;
+  background: var(--bg-card); border: 1px solid var(--border-color);
+  color: var(--text-primary); word-break: break-word;
+  box-shadow: var(--shadow-sm);
 }
 .msg.user .msg-bubble {
-  background: #e8e8e8; color: #1a1a1a;
-  border-bottom-right-radius: 4px;
+  background: var(--accent); border-color: var(--accent); color: var(--text-inverse);
+  border-bottom-right-radius: var(--radius-xs);
 }
-.msg:not(.user) .msg-bubble { border-bottom-left-radius: 4px; }
-.thinking { color: var(--text-disabled); font-style: italic; padding: 8px 0; }
+.msg:not(.user) .msg-bubble { border-bottom-left-radius: var(--radius-xs); }
+.msg-meta { display: flex; align-items: center; gap: 10px; padding: 0 2px; font-size: 11px; color: var(--text-disabled); }
+.copy-btn { background: none; border: none; padding: 0; font-size: 11px; color: var(--text-disabled); cursor: pointer; }
+.copy-btn:hover { color: var(--accent); }
+.thinking { color: var(--text-disabled); font-size: var(--fs-sm); padding: 8px 0; }
+
+/* ── Markdown 渲染 ── */
+.msg-bubble :deep(p) { margin: 0 0 8px; }
+.msg-bubble :deep(p:last-child) { margin-bottom: 0; }
+.msg-bubble :deep(h1),
+.msg-bubble :deep(h2),
+.msg-bubble :deep(h3),
+.msg-bubble :deep(h4) { margin: 10px 0 6px; font-size: 1em; font-weight: 600; font-family: var(--font-sans); }
+.msg-bubble :deep(ul),
+.msg-bubble :deep(ol) { padding-left: 20px; margin: 6px 0; }
+.msg-bubble :deep(li) { margin: 2px 0; }
+.msg-bubble :deep(strong) { font-weight: 600; }
+.msg-bubble :deep(a) { color: var(--accent); text-decoration: underline; }
+.msg-bubble :deep(code) {
+  font-family: var(--font-mono); font-size: 0.88em;
+  background: var(--bg-subtle); padding: 1px 5px; border-radius: var(--radius-xs);
+}
+.msg-bubble :deep(pre) {
+  margin: 8px 0; padding: 12px 14px; overflow-x: auto;
+  background: var(--bg-subtle); border-radius: var(--radius-sm);
+}
+.msg-bubble :deep(pre code) { background: none; padding: 0; font-size: 0.86em; line-height: 1.6; }
+.msg-bubble :deep(blockquote) {
+  margin: 8px 0; padding: 4px 12px;
+  border-left: 3px solid var(--border-strong); color: var(--text-secondary);
+}
+.msg-bubble :deep(hr) { border: none; border-top: 1px solid var(--border-color); margin: 10px 0; }
+.msg-bubble :deep(table) { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 0.92em; }
+.msg-bubble :deep(th),
+.msg-bubble :deep(td) { border: 1px solid var(--border-color); padding: 4px 8px; }
+.msg.user .msg-bubble :deep(code),
+.msg.user .msg-bubble :deep(pre) { background: rgba(255, 253, 249, 0.2); }
+.msg.user .msg-bubble :deep(a) { color: var(--text-inverse); }
 
 .chat-input {
   display: flex; align-items: center; gap: 8px; padding: 14px 24px;
   border-top: 1px solid var(--border-color); background: var(--bg-card); flex-shrink: 0;
 }
-.chat-input :deep(.el-input__wrapper) { border-radius: 20px; }
+.chat-input :deep(.el-input__wrapper) { border-radius: var(--radius-full); }
 .upload-btn { flex-shrink: 0; padding: 8px; color: var(--text-secondary); }
-.upload-btn:hover { color: var(--text-primary); }
+.upload-btn:hover { color: var(--accent); }
 
 /* 写作模式：对话区变为全屏编辑器 */
-.writing-full {
-  display: flex; flex-direction: column; flex: 1; min-height: 0;
-}
+.writing-full { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .writing-full-head {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 10px 24px; font-weight: 600; font-size: 15px;
+  padding: 10px 24px; font-weight: 600; font-size: var(--fs-base);
   border-bottom: 1px solid var(--border-color); flex-shrink: 0;
+  background: var(--bg-card);
 }
 .writing-full-editor {
   flex: 1; padding: 24px; border: none; resize: none;
-  font-size: 16px; line-height: 2; color: var(--text-primary);
+  font-size: var(--fs-md); line-height: 2; color: var(--text-primary);
   background: transparent; outline: none; font-family: inherit;
 }
 .writing-full-editor::placeholder { color: var(--text-disabled); }
 .writing-full-actions {
   display: flex; justify-content: flex-end; padding: 12px 24px;
-  border-top: 1px solid var(--border-color); flex-shrink: 0;
+  border-top: 1px solid var(--border-color); flex-shrink: 0; background: var(--bg-card);
 }
-
-.msg-bubble :deep(p) { margin: 0; line-height: inherit; }
-.msg-bubble :deep(h1), .msg-bubble :deep(h2), .msg-bubble :deep(h3), .msg-bubble :deep(h4) { margin: 2px 0; font-size: 1em; font-weight: 600; }
-.msg-bubble :deep(ul), .msg-bubble :deep(ol) { padding-left: 16px; margin: 2px 0; }
-.msg-bubble :deep(li) { margin: 0; line-height: 1.65; }
-.msg-bubble :deep(strong) { font-weight: 600; }
-.msg-bubble :deep(code) { font-size: 0.9em; background: rgba(0,0,0,0.04); padding: 1px 4px; border-radius: 3px; }
 
 @media (max-width: 1024px) {
   .wenzi-left { width: 210px; padding: 14px 10px; }
+  .msg-col { max-width: 82%; }
 }
 @media (max-width: 768px) {
   .wenzi-left { display: none; }
+  .chat-messages { padding: 16px; }
+  .chat-head { padding: 12px 16px; }
+  .chat-head-tip { display: none; }
+  .chat-input { padding: 12px 16px; }
+  .msg-col { max-width: 88%; }
 }
 </style>

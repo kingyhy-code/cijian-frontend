@@ -2,8 +2,8 @@
   <div class="page">
     <div class="page-head">
       <div>
-        <h2>创作广场</h2>
-        <p class="sub">看看大家最近写了什么，也把你的作品分享出来</p>
+        <h2 class="page-title">创作广场</h2>
+        <p class="page-sub">看看大家最近写了什么，也把你的作品分享出来</p>
       </div>
       <el-button type="primary" round @click="$router.push('/write')">开始写作</el-button>
     </div>
@@ -20,19 +20,21 @@
       <article v-for="w in works" :key="w.id" class="work-card" @click="goWork(w.id)">
         <div class="card-top">
           <h3>{{ w.title }}</h3>
-          <span v-if="w.source === 'AI_GENERATED'" class="ai-tag">AI 辅助生成</span>
+          <span v-if="w.source === 'AI_GENERATED'" class="tag amber">AI 辅助生成</span>
         </div>
         <p class="summary">{{ w.summary || w.contentPreview || '（暂无摘要）' }}</p>
         <div class="meta">
+          <el-avatar :size="24" :src="w.author.avatarUrl" class="meta-avatar" @click.stop="goProfile(w.author.id)">
+            {{ w.author.nickname?.charAt(0) }}
+          </el-avatar>
           <span class="author" @click.stop="goProfile(w.author.id)">{{ w.author.nickname }}</span>
-          <span class="dot">·</span>
-          <span>{{ formatDate(w.publishedAt) }}</span>
+          <span class="time">{{ formatDate(w.publishedAt) }}</span>
           <span class="meta-spacer"></span>
-          <span class="stat">浏览 {{ w.viewCount }}</span>
-          <span class="stat" :class="{ liked: likedIds.has(w.id), likedColor: true }" @click.stop="onLike(w)">
-            赞 {{ w.likeCount }}
+          <span class="stat"><el-icon><View /></el-icon> {{ w.viewCount }}</span>
+          <span class="stat" :class="{ liked: likedIds.has(w.id) }" @click.stop="onLike(w)">
+            <el-icon><Star /></el-icon> {{ w.likeCount }}
           </span>
-          <span class="stat">评论 {{ w.commentCount }}</span>
+          <span class="stat"><el-icon><ChatDotRound /></el-icon> {{ w.commentCount }}</span>
         </div>
       </article>
     </div>
@@ -58,6 +60,7 @@ import { useUserStore } from '@/stores/user'
 import type { WorkSimpleVO } from '@/types'
 import { formatDate } from '@/utils/date'
 import { ElMessage } from 'element-plus'
+import { View, Star, ChatDotRound } from '@element-plus/icons-vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -121,33 +124,56 @@ onMounted(load)
 </script>
 
 <style scoped>
-.page { max-width: 820px; margin: 0 auto; padding: 36px 24px 64px; }
-.page-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
-.page-head h2 { font-size: 26px; font-weight: 700; color: var(--text-primary, #1a1a1a); margin: 0 0 4px; }
-.sub { font-size: 13px; color: #999; margin: 0; }
+.page { max-width: 820px; }
 
-.tab-bar { display: flex; gap: 20px; border-bottom: 1px solid var(--border-color, #e8e8e8); margin-bottom: 8px; }
+.tab-bar { display: flex; gap: 24px; border-bottom: 1px solid var(--border-color); margin-bottom: 20px; }
 .tab {
-  background: none; border: none; padding: 10px 2px; font-size: 15px; color: #888;
+  background: none; border: none; padding: 10px 2px; font-size: var(--fs-base); color: var(--text-secondary);
   cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  transition: color 0.15s, border-color 0.15s;
 }
-.tab.active { color: var(--text-primary, #1a1a1a); font-weight: 600; border-bottom-color: var(--text-primary, #1a1a1a); }
+.tab:hover { color: var(--text-primary); }
+.tab.active { color: var(--accent); font-weight: 600; border-bottom-color: var(--accent); }
 
-.work-list { display: flex; flex-direction: column; }
-.work-card { padding: 20px 4px; border-bottom: 1px solid var(--border-color, #eee); cursor: pointer; }
-.work-card:hover h3 { color: #b07a3a; }
+.work-list { display: flex; flex-direction: column; gap: 14px; }
+.work-card {
+  padding: 20px 24px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+.work-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-md); transform: translateY(-2px); }
+
 .card-top { display: flex; align-items: center; gap: 10px; }
-.card-top h3 { margin: 0; font-size: 18px; font-weight: 600; color: var(--text-primary, #1f1f1f); transition: color 0.15s; }
-.ai-tag { font-size: 11px; color: #b07a3a; background: #fbf3e6; border-radius: 10px; padding: 1px 8px; }
+.card-top h3 {
+  margin: 0; font-family: var(--font-serif);
+  font-size: var(--fs-lg); font-weight: 600; color: var(--text-primary);
+  transition: color 0.15s;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.work-card:hover .card-top h3 { color: var(--accent); }
 
-.summary { margin: 8px 0 10px; font-size: 14px; line-height: 1.7; color: #777; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.summary {
+  margin: 10px 0 14px; font-size: var(--fs-base); line-height: 1.8; color: var(--text-secondary);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
 
-.meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #aaa; }
-.meta .author { color: #666; cursor: pointer; }
-.meta .author:hover { color: #b07a3a; }
+.meta { display: flex; align-items: center; gap: 8px; font-size: var(--fs-xs); color: var(--text-disabled); }
+.meta-avatar { cursor: pointer; flex-shrink: 0; }
+.author { color: var(--text-secondary); cursor: pointer; }
+.author:hover { color: var(--accent); }
+.time { margin-left: 4px; }
 .meta-spacer { flex: 1; }
-.stat { margin-left: 8px; }
-.likedColor.liked { color: #e05656; }
+.stat {
+  display: inline-flex; align-items: center; gap: 3px;
+  margin-left: 10px; color: var(--text-disabled);
+  transition: color 0.15s;
+}
+.stat:hover { color: var(--text-primary); }
+.stat.liked { color: var(--accent-rouge); }
 
-.el-pagination { margin-top: 24px; justify-content: center; }
+.el-pagination { margin-top: 28px; justify-content: center; }
 </style>

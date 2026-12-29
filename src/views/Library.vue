@@ -1,18 +1,20 @@
 <template>
-  <div class="library-page">
-    <div class="library-head">
-      <h2>名家短篇书库</h2>
-      <p class="library-sub">赏名篇 · 学技法 —— 分类浏览与关键词检索</p>
+  <div class="page">
+    <div class="page-head">
+      <div>
+        <h2 class="page-title">名家短篇书库</h2>
+        <p class="page-sub">赏名篇 · 学技法 —— 分类浏览与关键词检索</p>
+      </div>
+      <span class="total-hint" v-if="total">共 {{ total }} 篇</span>
     </div>
 
-    <div class="library-toolbar">
-      <el-select v-model="category" placeholder="全部分类" clearable style="width: 160px" @change="load(1)">
+    <div class="toolbar">
+      <el-select v-model="category" placeholder="全部分类" clearable class="cat-select" @change="load(1)">
         <el-option v-for="c in categories" :key="c" :label="c" :value="c" />
       </el-select>
       <el-input
         v-model="keyword"
         placeholder="检索书名 / 作者 / 简介 / 正文，回车搜索"
-        style="flex: 1"
         clearable
         @keyup.enter="load(1)"
       >
@@ -22,7 +24,7 @@
       </el-input>
     </div>
 
-    <div class="book-list" v-loading="loading">
+    <div class="book-grid" v-loading="loading">
       <div v-for="b in books" :key="b.id" class="book-card" @click="$router.push(`/library/${b.id}`)">
         <!-- 生成式封面：书名首字 + 分类配色，无需图片资源 -->
         <div class="book-cover" :style="{ background: coverColor(b.category) }">
@@ -33,11 +35,13 @@
         <div class="book-info">
           <div class="book-title-row">
             <span class="book-title">{{ b.title }}</span>
-            <span class="book-cat">{{ b.category }}</span>
           </div>
-          <div class="book-author">{{ b.author }}</div>
+          <div class="book-author">
+            {{ b.author }}
+            <span class="tag" v-if="b.category">{{ b.category }}</span>
+          </div>
           <div class="book-summary">{{ b.summary || '（暂无简介）' }}</div>
-          <el-button size="small" type="primary" plain class="read-btn">阅读全文 →</el-button>
+          <span class="read-link">阅读全文 →</span>
         </div>
       </div>
       <div v-if="!loading && !books.length" class="empty-hint">
@@ -45,8 +49,10 @@
       </div>
     </div>
 
-    <div class="library-pager">
+    <div class="pager">
       <el-pagination
+        v-if="total > size"
+        background
         layout="prev, pager, next"
         :total="total"
         :page-size="size"
@@ -68,15 +74,23 @@ const categories = ref<string[]>([])
 const category = ref('')
 const keyword = ref('')
 const page = ref(1)
-const size = 10
+const size = 12
 const total = ref(0)
 const loading = ref(false)
 
 /** 分类 → 封面配色（确定性映射，同一分类恒定同色，视觉成体系） */
-const COVER_COLORS = ['#5b8c85', '#8c5b6f', '#6f7d5b', '#5b6d8c', '#8c735b', '#7b5b8c', '#5b8c7d']
+const COVER_COLORS = ['#4f7a5b', '#7d6a55', '#566d8c', '#8a6f8f', '#a57c52', '#4d8080', '#9c5f58']
+function shade(hex: string, k: number) {
+  const n = parseInt(hex.slice(1), 16)
+  const r = Math.round(((n >> 16) & 255) * k)
+  const g = Math.round(((n >> 8) & 255) * k)
+  const b = Math.round((n & 255) * k)
+  return `rgb(${r}, ${g}, ${b})`
+}
 function coverColor(category?: string): string {
   const idx = (category || '默认').split('').reduce((s, c) => s + c.charCodeAt(0), 0) % COVER_COLORS.length
-  return `linear-gradient(135deg, ${COVER_COLORS[idx]}, ${COVER_COLORS[(idx + 3) % COVER_COLORS.length]})`
+  const base = COVER_COLORS[idx]
+  return `linear-gradient(155deg, ${base} 0%, ${shade(base, 0.78)} 100%)`
 }
 
 async function load(p = 1) {
@@ -109,42 +123,75 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.library-page { max-width: 880px; margin: 0 auto; padding: 24px 20px 40px; }
-.library-head h2 { margin: 0 0 6px; font-size: 24px; }
-.library-sub { margin: 0 0 18px; color: var(--text-secondary, #999); font-size: 14px; }
-.library-toolbar { display: flex; gap: 12px; margin-bottom: 18px; }
-.book-list { display: flex; flex-direction: column; gap: 12px; min-height: 120px; }
+.page { max-width: 1040px; }
+.total-hint { font-size: var(--fs-sm); color: var(--text-disabled); }
+
+.toolbar { display: flex; gap: 12px; margin-bottom: 24px; }
+.cat-select { width: 160px; flex-shrink: 0; }
+
+.book-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 20px;
+  min-height: 160px;
+}
 .book-card {
-  display: flex; align-items: stretch; gap: 16px;
-  padding: 14px 18px 14px 14px; border: 1px solid var(--border-color, #eee); border-radius: 10px;
-  cursor: pointer; transition: box-shadow .2s;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  cursor: pointer;
+  transition: box-shadow 0.2s, border-color 0.2s, transform 0.2s;
 }
-.book-card:hover { box-shadow: 0 4px 14px rgba(0,0,0,.08); }
+.book-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-md); transform: translateY(-3px); }
 
-/* 生成式封面（电子书书脊风格） */
+/* 生成式封面（电子书封面风格） */
 .book-cover {
-  flex-shrink: 0; width: 84px; height: 112px; border-radius: 6px;
+  position: relative;
+  aspect-ratio: 16 / 10;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  color: #fff; box-shadow: 2px 3px 8px rgba(0,0,0,.18); position: relative; overflow: hidden;
+  gap: 4px;
+  color: #fffdf9; overflow: hidden;
 }
-.book-cover::after {
-  content: ''; position: absolute; left: 6px; top: 6px; bottom: 6px; width: 2px;
-  background: rgba(255,255,255,.35); border-radius: 1px; /* 书脊线 */
+.book-cover::before {
+  content: ''; position: absolute; left: 12px; top: 12px; bottom: 12px; width: 2px;
+  background: rgba(255, 253, 249, 0.35); border-radius: 1px; /* 书脊线 */
 }
-.cover-char { font-size: 34px; font-weight: 700; line-height: 1.1; text-shadow: 0 2px 6px rgba(0,0,0,.25); }
-.cover-title { font-size: 11px; margin-top: 6px; max-width: 68px; text-align: center; opacity: .95; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cover-author { font-size: 10px; opacity: .75; margin-top: 2px; }
+.cover-char {
+  font-family: var(--font-serif);
+  font-size: 44px; font-weight: 600; line-height: 1.1;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+}
+.cover-title {
+  max-width: 80%; font-size: var(--fs-xs); text-align: center; opacity: 0.95;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cover-author { font-size: 11px; opacity: 0.75; }
 
-.book-info { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 5px; }
-.book-title-row { display: flex; align-items: center; gap: 10px; }
-.book-title { font-size: 17px; font-weight: 600; }
-.book-cat { font-size: 12px; color: var(--el-color-primary); background: var(--el-color-primary-light-9, #ecf5ff); padding: 2px 8px; border-radius: 10px; }
-.book-author { color: var(--text-secondary, #888); font-size: 13px; }
+.book-info { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; flex: 1; }
+.book-title-row { display: flex; align-items: center; gap: 8px; }
+.book-title {
+  font-family: var(--font-serif);
+  font-size: var(--fs-md); font-weight: 600; color: var(--text-primary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.book-author { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--text-secondary); }
 .book-summary {
-  color: var(--text-secondary, #666); font-size: 13px;
+  flex: 1;
+  font-size: var(--fs-sm); line-height: 1.7; color: var(--text-secondary);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.read-btn { align-self: flex-start; margin-top: 2px; }
-.empty-hint { text-align: center; color: var(--text-secondary, #999); padding: 40px 0; }
-.library-pager { display: flex; justify-content: center; margin-top: 20px; }
+.read-link { font-size: var(--fs-xs); color: var(--accent); }
+.book-card:hover .read-link { color: var(--accent-hover); }
+
+.pager { display: flex; justify-content: center; margin-top: 28px; }
+
+@media (max-width: 768px) {
+  .toolbar { flex-direction: column; }
+  .cat-select { width: 100%; }
+  .book-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+}
 </style>

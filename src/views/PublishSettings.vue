@@ -80,20 +80,19 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page { max-width: 820px; margin: 0 auto; padding: 40px 24px 64px; }
-.page-title { font-size: 24px; font-weight: 700; color: var(--text-primary, #1a1a1a); margin: 0 0 6px; }
-.page-sub { font-size: 13px; color: #999; margin: 0 0 24px; }
+.page { max-width: var(--content-max); }
+.page-sub { margin-bottom: 24px; }
 
 .card {
-  background: var(--bg-card, #fff);
-  border: 1px solid var(--border-color, #e8e8e8);
-  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
   padding: 28px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-sm);
 }
 .field { margin-bottom: 20px; }
-.field label { display: block; font-size: 13px; color: #666; margin-bottom: 8px; }
+.field label { display: block; font-size: var(--fs-sm); color: var(--text-secondary); margin-bottom: 8px; }
 .footer { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
-.count { font-size: 13px; color: #aaa; }
+.count { font-size: var(--fs-sm); color: var(--text-disabled); font-variant-numeric: tabular-nums; }
 .actions { display: flex; gap: 10px; }
 </style>
