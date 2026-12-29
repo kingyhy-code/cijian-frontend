@@ -12,7 +12,7 @@
     <el-dialog v-model="showForm" :title="editingId ? '编辑书籍' : '添加书籍'" width="720px" destroy-on-close>
       <el-form :model="form" label-position="top">
         <el-row :gutter="16">
-          <el-col :span="14"><el-form-item label="书名" required><el-input v-model="form.title" placeholder="如：匆匆" /></el-form-item></el-col>
+          <el-col :span="14"><el-form-item label="书名" required><el-input v-model="form.title" maxlength="40" show-word-limit placeholder="如：匆匆（最多 40 字）" /></el-form-item></el-col>
           <el-col :span="10"><el-form-item label="分类"><el-select v-model="form.country" placeholder="选择分类（散文/散文诗…）" clearable filterable allow-create style="width: 100%"><el-option v-for="c in countries" :key="c" :label="c" :value="c" /></el-select></el-form-item></el-col>
         </el-row>
         <el-row :gutter="16">

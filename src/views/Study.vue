@@ -1,135 +1,100 @@
 <template>
   <div class="page">
-    <div class="head"><h2>学习中心</h2><span class="sub">画像 · 学习计划 · 每日一练 · 四维诊断</span></div>
-    <div v-loading="loading" class="content">
+    <div class="page-head">
+      <div>
+        <h2 class="page-title">学习中心</h2>
+        <p class="page-sub">画像 · 学习路径 · 每日一练 · 四维诊断</p>
+      </div>
+      <span v-if="plan" class="head-stage">
+        {{ plan.status === 2 ? '计划已全部通过' : `第 ${plan.currentStageIndex} / ${plan.totalItems} 阶段` }}
+      </span>
+    </div>
 
-      <!-- 用户画像 -->
-      <section class="card" v-if="profile">
-        <h3 class="card-title">我的画像</h3>
-        <div class="profile-grid">
-          <div class="profile-item">
-            <span class="label">学习目标</span>
-            <span class="value goal">{{ profile.goal || '未设定' }}</span>
+    <div v-loading="loading" class="wrap">
+      <!-- 学习状态：目标/水平/进度 + 三个关键数字，一屏看清"我现在在哪" -->
+      <section class="hero">
+        <div class="hero-main">
+          <p class="hero-kicker">当前学习目标</p>
+          <h3 class="hero-goal" :class="{ muted: !goalText }">{{ goalText || '还没有设定学习目标' }}</h3>
+          <div class="hero-meta">
+            <el-tag :type="levelType" size="small" effect="light">{{ profile?.level || '水平未评定' }}</el-tag>
+            <span v-if="profile?.weakPoints?.length" class="hero-weak">
+              薄弱点：{{ profile.weakPoints.slice(0, 3).join('、') }}
+            </span>
+            <span v-else class="hero-weak muted">完成一次作业后自动更新画像</span>
           </div>
-          <div class="profile-item">
-            <span class="label">当前水平</span>
-            <el-tag :type="levelType" size="small">{{ profile.level || '未评定' }}</el-tag>
+          <div v-if="plan" class="hero-progress">
+            <el-progress :percentage="progressPercent" :stroke-width="8" :show-text="false" />
+            <span class="hero-progress-text">{{ plan.completedItems }}/{{ plan.totalItems }} 阶段已通过</span>
           </div>
-          <div class="profile-item span2">
-            <span class="label">薄弱点</span>
-            <div class="point-tags">
-              <el-tag v-for="p in profile.weakPoints" :key="p" type="danger" effect="plain" size="small">{{ p }}</el-tag>
-              <span v-if="!profile.weakPoints.length" class="empty-tip">暂无</span>
-            </div>
-          </div>
-          <div class="profile-item span2">
-            <span class="label">已掌握</span>
-            <div class="point-tags">
-              <el-tag v-for="p in profile.masteredPoints" :key="p" type="success" effect="plain" size="small">{{ p }}</el-tag>
-              <span v-if="!profile.masteredPoints.length" class="empty-tip">暂无</span>
-            </div>
-          </div>
+        </div>
+        <div class="hero-stats">
+          <div class="hstat"><b>{{ daily.streakDays }}</b><span>连续打卡</span></div>
+          <div class="hstat"><b>{{ latestScore ?? '—' }}</b><span>最新综合分</span></div>
+          <div class="hstat"><b>{{ totalExercises }}</b><span>练习次数</span></div>
         </div>
       </section>
 
-      <!-- 学习计划：阶段完成由教练判定，学习中心只负责「练」与「看依据」 -->
-      <section class="card">
-        <div class="card-head">
-          <h3 class="card-title">学习计划<span v-if="plan"> · {{ plan.goal }}</span></h3>
-          <el-tag v-if="plan" :type="plan.status === 2 ? 'success' : 'primary'" size="small">
-            {{ plan.status === 2 ? '已全部完成' : `第 ${plan.currentStageIndex}/${plan.totalItems} 阶段` }}
-          </el-tag>
-        </div>
-
-        <template v-if="plan">
-          <div class="plan-progress">
-            <el-progress :percentage="progressPercent" :stroke-width="10" />
-            <span class="progress-text">{{ plan.completedItems }}/{{ plan.totalItems }} 阶段已通过</span>
-          </div>
-          <div class="plan-items">
-            <div
-              v-for="(item, idx) in plan.items" :key="item.id" class="plan-item"
-              :class="{ done: item.status === 1, current: item.id === plan.currentItemId }"
-            >
-              <span class="stage-no">{{ item.status === 1 ? '✓' : idx + 1 }}</span>
-              <div class="plan-body">
-                <h4>
-                  {{ item.name }}
-                  <el-tag v-if="item.status === 1" type="success" size="small" effect="plain">已通过</el-tag>
-                  <el-tag v-else-if="item.id === plan.currentItemId" size="small" effect="dark" class="cur-tag">当前阶段</el-tag>
-                </h4>
-                <p>{{ item.content }}</p>
-              </div>
-              <div class="plan-action">
-                <template v-if="item.status === 1">
-                  <span v-if="item.evidenceScore != null" class="evidence-score">{{ item.evidenceScore }} 分</span>
-                  <el-button
-                    v-if="item.evidenceDiagnosisId" size="small" text
-                    @click="openReport(item.evidenceDiagnosisId)"
-                  >判定依据</el-button>
-                </template>
-                <el-button
-                  v-else-if="item.id === plan.currentItemId" type="primary" size="small"
-                  :loading="stageGeneratingId === item.id" @click="practiceStage(item)"
-                >练这一阶段</el-button>
-                <span v-else class="locked-tip">完成上一阶段后解锁</span>
-              </div>
+      <div class="dash">
+        <!-- 主列：学习路径 → 作业 -->
+        <div class="dash-main">
+          <section class="card">
+            <div class="card-head">
+              <h3 class="card-title">学习路径</h3>
+              <el-tag v-if="plan" :type="plan.status === 2 ? 'success' : 'primary'" size="small" effect="plain">
+                {{ plan.status === 2 ? '已全部通过' : '进行中' }}
+              </el-tag>
             </div>
-          </div>
-          <p class="card-desc judgement-hint">阶段是否完成由教练判定：提交本阶段作业并通过评估后自动完成，无需手动勾选。</p>
-        </template>
 
-        <div v-else class="plan-empty">
-          <p class="card-desc">还没有学习计划。去「问字」告诉教练你的目标（如「帮我制定短篇小说写作的学习计划」），即可生成分阶段路线。</p>
-          <router-link class="go-wenzi" to="/wenzi">去「问字」生成学习计划 →</router-link>
-        </div>
-      </section>
+            <template v-if="plan">
+              <ol class="timeline">
+                <li
+                  v-for="(item, idx) in plan.items" :key="item.id" class="tl-item"
+                  :class="{ done: item.status === 1, current: item.id === plan.currentItemId }"
+                >
+                  <span class="tl-dot">{{ item.status === 1 ? '✓' : idx + 1 }}</span>
+                  <div class="tl-body">
+                    <div class="tl-head">
+                      <h4>{{ item.name }}</h4>
+                      <span v-if="item.id === plan.currentItemId" class="tl-now">当前阶段</span>
+                    </div>
+                    <p class="tl-content">{{ item.content }}</p>
+                    <div class="tl-foot">
+                      <template v-if="item.status === 1">
+                        <span v-if="item.evidenceScore != null" class="tl-score">判定 {{ item.evidenceScore }} 分</span>
+                        <el-button
+                          v-if="item.evidenceDiagnosisId" size="small" text
+                          @click="openReport(item.evidenceDiagnosisId)"
+                        >查看判定依据</el-button>
+                      </template>
+                      <el-button
+                        v-else-if="item.id === plan.currentItemId" type="primary" size="small"
+                        :loading="stageGeneratingId === item.id" @click="practiceStage(item)"
+                      >练这一阶段</el-button>
+                      <span v-else class="tl-lock">完成上一阶段后解锁</span>
+                    </div>
+                  </div>
+                </li>
+              </ol>
+              <p class="hint">阶段是否完成由教练判定：提交本阶段作业并通过评估后自动通过，无需手动勾选。</p>
+            </template>
 
-      <!-- 每日一练：没有学习计划的时段也有题可练 -->
-      <section class="card">
-        <div class="card-head">
-          <h3 class="card-title">每日一练</h3>
-          <div class="card-head-actions">
-            <span class="streak">连续打卡 <b>{{ daily.streakDays }}</b> 天</span>
-            <el-button
-              v-if="!daily.today" size="small" type="primary" plain
-              :loading="dailyGenerating" @click="claimDaily"
-            >领取今日练习</el-button>
-            <el-button
-              v-else-if="!daily.today.userAnswer" size="small" type="primary"
-              @click="openAnswer(daily.today)"
-            >去作答</el-button>
-          </div>
-        </div>
-        <p class="card-desc">按薄弱点每天出一道写作练习，保持手感</p>
-        <div v-if="daily.today" class="daily-box">
-          <div class="assess-head">
-            <el-tag size="small" effect="dark" class="kp-tag">{{ daily.today.knowledgePoint }}</el-tag>
-            <span v-if="daily.today.userAnswer" class="score-chip">{{ daily.today.aiScore }} 分</span>
-            <el-tag v-else size="small" type="warning" effect="plain">待作答</el-tag>
-            <span class="time">{{ formatDate(daily.today.createdAt) }}</span>
-          </div>
-          <p class="assess-question"><span class="q-label">题</span>{{ daily.today.question }}</p>
-          <template v-if="daily.today.userAnswer">
-            <p class="assess-answer"><span class="q-label">答</span>{{ daily.today.userAnswer }}</p>
-            <p class="assess-feedback"><span class="q-label">评</span>{{ daily.today.aiFeedback }}</p>
-          </template>
-        </div>
-        <el-empty v-else description="今日练习还没领取" :image-size="70" />
-      </section>
+            <div v-else class="empty-plan">
+              <p>还没有学习计划。去「问字」告诉教练你的目标（如「帮我制定短篇小说写作的学习计划」），即可生成分阶段路线。</p>
+              <router-link class="go-wenzi" to="/wenzi">去「问字」生成学习计划 →</router-link>
+            </div>
+          </section>
 
-      <!-- 作业与练习 -->
-      <section class="card">
-        <h3 class="card-title">作业</h3>
-        <p class="card-desc">作业按学习计划阶段布置；提交后由教练评分，并判定该阶段是否通过</p>
-        <template v-if="workGroups.length">
-          <template v-for="group in workGroups" :key="group.title">
-            <h4 class="group-title">{{ group.title }}</h4>
-            <div class="assess-list">
-              <div v-for="a in group.items" :key="a.id" class="assess-item">
+          <section class="card">
+            <div class="card-head">
+              <h3 class="card-title">作业</h3>
+              <span v-if="stageAssessments.length" class="card-note">当前阶段 {{ stageAssessments.length }} 份</span>
+            </div>
+
+            <div v-if="stageAssessments.length" class="assess-list">
+              <div v-for="a in stageAssessments" :key="a.id" class="assess-item">
                 <div class="assess-head">
                   <el-tag size="small" effect="dark" class="kp-tag">{{ a.knowledgePoint }}</el-tag>
-                  <el-tag size="small" effect="plain" :type="sourceTagType(a.source)">{{ sourceLabel(a.source) }}</el-tag>
                   <span v-if="a.userAnswer" class="score-chip">{{ a.aiScore }} 分</span>
                   <el-tag v-else size="small" type="warning" effect="plain">待完成</el-tag>
                   <span class="time">{{ formatDate(a.createdAt) }}</span>
@@ -142,61 +107,96 @@
                 </template>
               </div>
             </div>
-          </template>
-        </template>
-        <el-empty v-else description="还没有练习记录：先领「每日一练」，或在当前阶段点「练这一阶段」" :image-size="80" />
-      </section>
+            <p v-else class="card-desc empty-inline">
+              {{ plan ? '当前阶段还没有作业，点上方阶段的「练这一阶段」布置' : '生成学习计划后，作业会按阶段布置到这里' }}
+            </p>
 
-      <!-- 数据总览 -->
-      <section class="card">
-        <h3 class="card-title">数据总览</h3>
-        <div class="stats-grid">
-          <div class="stat-item">
-            <div class="stat-val">{{ totalExercises }}</div>
-            <div class="stat-lbl">练习次数</div>
-          </div>
-          <div class="stat-item">
-            <div class="stat-val">{{ totalReports }}</div>
-            <div class="stat-lbl">诊断报告</div>
-          </div>
-          <div class="stat-item">
-            <div class="stat-val">{{ latestScore ?? '—' }}</div>
-            <div class="stat-lbl">最新综合分</div>
-          </div>
-        </div>
-        <div v-if="latestDims" class="skill-list">
-          <div v-for="dim in dimList" :key="dim.key" class="skill-row">
-            <span class="skill-name">{{ dim.label }}</span>
-            <el-progress class="skill-bar" :percentage="latestDims[dim.key]?.score ?? 0" :show-text="false" :stroke-width="6" />
-            <span class="skill-val">{{ latestDims[dim.key]?.score ?? '-' }}</span>
-          </div>
-        </div>
-        <p v-else class="card-desc skill-empty">提交文档批改或完成作业后，这里展示四维能力分布</p>
-      </section>
-
-      <!-- 四维诊断报告 -->
-      <section class="card">
-        <h3 class="card-title">四维诊断报告</h3>
-        <p class="card-desc">词汇丰富度 · 句式多样性 · 谋篇布局 · 语言风格（每次批改/评估后由 AI 生成）</p>
-        <div class="diagnosis-list" v-if="reports.length">
-          <div
-            v-for="r in reports" :key="r.id" class="diagnosis-row"
-            role="button" tabindex="0"
-            @click="openReport(r.id)" @keydown.enter="openReport(r.id)"
-          >
-            <div class="diagnosis-score" :class="scoreClass(r.overallScore)">{{ r.overallScore }}</div>
-            <div class="diagnosis-body">
-              <div class="diagnosis-meta">
-                <el-tag size="small" effect="plain">{{ sourceTypeText(r.sourceType) }}</el-tag>
-                <span class="time">{{ formatDate(r.createdAt) }}</span>
+            <div v-if="historyAssessments.length" class="history-block">
+              <h4 class="group-title">往期练习</h4>
+              <div class="assess-list">
+                <div v-for="a in visibleHistory" :key="a.id" class="assess-item">
+                  <div class="assess-head">
+                    <el-tag size="small" effect="plain" :type="sourceTagType(a.source)">{{ sourceLabel(a.source) }}</el-tag>
+                    <el-tag size="small" effect="dark" class="kp-tag">{{ a.knowledgePoint }}</el-tag>
+                    <span v-if="a.userAnswer" class="score-chip">{{ a.aiScore }} 分</span>
+                    <el-tag v-else size="small" type="warning" effect="plain">待完成</el-tag>
+                    <span class="time">{{ formatDate(a.createdAt) }}</span>
+                    <el-button v-if="!a.userAnswer" size="small" type="primary" class="answer-btn" @click="openAnswer(a)">去作答</el-button>
+                  </div>
+                  <p class="assess-question"><span class="q-label">题</span>{{ a.question }}</p>
+                  <template v-if="a.userAnswer">
+                    <p class="assess-answer"><span class="q-label">答</span>{{ a.userAnswer }}</p>
+                    <p class="assess-feedback"><span class="q-label">评</span>{{ a.aiFeedback }}</p>
+                  </template>
+                </div>
               </div>
-              <p class="diagnosis-summary">{{ r.summary }}</p>
+              <el-button
+                v-if="historyAssessments.length > 4" size="small" text type="primary"
+                class="more-btn" @click="showAllHistory = !showAllHistory"
+              >{{ showAllHistory ? '收起' : `显示全部 ${historyAssessments.length} 份` }}</el-button>
             </div>
-            <span class="diagnosis-arrow">查看详情 →</span>
-          </div>
+          </section>
         </div>
-        <el-empty v-else description="暂无诊断报告，提交文档批改或完成作业后自动生成" :image-size="80" />
-      </section>
+
+        <!-- 侧栏：每日一练 → 能力四维 → 最近诊断 -->
+        <aside class="dash-side">
+          <section class="card daily-card">
+            <div class="card-head">
+              <h3 class="card-title">每日一练</h3>
+              <span class="streak"><b>{{ daily.streakDays }}</b> 天</span>
+            </div>
+            <template v-if="daily.today">
+              <div class="daily-top">
+                <span class="kp-text">{{ daily.today.knowledgePoint }}</span>
+                <span v-if="daily.today.userAnswer" class="daily-score">{{ daily.today.aiScore }} 分</span>
+                <span v-else class="daily-pending">待作答</span>
+              </div>
+              <p class="daily-q">{{ daily.today.question }}</p>
+              <p v-if="daily.today.userAnswer" class="daily-feedback">{{ daily.today.aiFeedback }}</p>
+              <el-button v-else type="primary" size="small" class="daily-btn" @click="openAnswer(daily.today)">去作答</el-button>
+            </template>
+            <template v-else>
+              <p class="card-desc">今天还没练习题，按你的薄弱点出 1 道，保持手感</p>
+              <el-button type="primary" size="small" :loading="dailyGenerating" @click="claimDaily">领取今日练习</el-button>
+            </template>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h3 class="card-title">能力四维</h3>
+              <span v-if="latestDims" class="card-note">最近一次诊断</span>
+            </div>
+            <div v-if="latestDims" class="skill-list">
+              <div v-for="dim in dimList" :key="dim.key" class="skill-row">
+                <span class="skill-name">{{ dim.label }}</span>
+                <el-progress class="skill-bar" :percentage="latestDims[dim.key]?.score ?? 0" :show-text="false" :stroke-width="6" />
+                <span class="skill-val">{{ latestDims[dim.key]?.score ?? '-' }}</span>
+              </div>
+            </div>
+            <p v-else class="card-desc">完成一次作业或文件批改后，这里展示四维能力分布</p>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h3 class="card-title">最近诊断</h3>
+              <span v-if="totalReports" class="card-note">共 {{ totalReports }} 份</span>
+            </div>
+            <div v-if="recentReports.length" class="report-list">
+              <div
+                v-for="r in recentReports" :key="r.id" class="report-row"
+                role="button" tabindex="0" @click="openReport(r.id)" @keydown.enter="openReport(r.id)"
+              >
+                <div class="report-score" :class="scoreClass(r.overallScore)">{{ r.overallScore }}</div>
+                <div class="report-body">
+                  <p class="report-summary">{{ r.summary }}</p>
+                  <span class="time">{{ sourceTypeText(r.sourceType) }} · {{ formatDate(r.createdAt) }}</span>
+                </div>
+              </div>
+            </div>
+            <p v-else class="card-desc">暂无诊断报告，提交作业后自动生成</p>
+          </section>
+        </aside>
+      </div>
     </div>
 
     <!-- 作业作答 -->
@@ -261,8 +261,10 @@ const plan = ref<StudyPlan | null>(null)
 const reports = ref<DiagnosisReportSummary[]>([])
 const assessments = ref<Assessment[]>([])
 const daily = ref<DailyPractice>({ today: null, streakDays: 0 })
-/** 最新诊断的四维分数（数据总览用） */
+/** 最新诊断的四维分数（能力四维用） */
 const latestDims = ref<DiagnosisReport['dims'] | null>(null)
+/** 往期练习是否展开全部 */
+const showAllHistory = ref(false)
 
 const stageGeneratingId = ref<number | null>(null)
 const dailyGenerating = ref(false)
@@ -277,10 +279,14 @@ const answerText = ref('')
 const answerSubmitting = ref(false)
 
 const levelType = computed(() => (profile.value?.level === '高级' ? 'success' : profile.value?.level === '初级' ? 'warning' : 'primary'))
+/** 目标文案：画像里的目标优先；画像是空的（如从问字直接生成计划）时回落到计划目标，避免"有计划却显示未设定目标" */
+const goalText = computed(() => profile.value?.goal || plan.value?.goal || '')
 const progressPercent = computed(() => (plan.value && plan.value.totalItems ? Math.round((plan.value.completedItems / plan.value.totalItems) * 100) : 0))
 const totalExercises = computed(() => assessments.value.length)
 const totalReports = computed(() => reports.value.length)
 const latestScore = computed(() => reports.value[0]?.overallScore ?? null)
+/** 侧栏只放最近 5 份，完整列表在作业与批改记录里 */
+const recentReports = computed(() => reports.value.slice(0, 5))
 
 /** 当前阶段作业：按当前计划项布置的题（其它阶段的历史作业归入往期） */
 const stageAssessments = computed(() => {
@@ -289,16 +295,14 @@ const stageAssessments = computed(() => {
   return assessments.value.filter((a) => a.planItemId === currentId)
 })
 
-const workGroups = computed(() => {
+/** 往期练习：排除当前阶段作业与今日每日一练（侧栏卡片已展示，避免同屏重复） */
+const historyAssessments = computed(() => {
   const currentIds = stageAssessments.value.map((a) => a.id)
-  // 今日每日一练在上方卡片已展示，这里去掉避免同屏重复
   const todayId = daily.value.today?.id
-  const history = assessments.value.filter((a) => !currentIds.includes(a.id) && a.id !== todayId)
-  return [
-    { title: '当前阶段作业', items: stageAssessments.value },
-    { title: '往期练习', items: history },
-  ].filter((g) => g.items.length)
+  return assessments.value.filter((a) => !currentIds.includes(a.id) && a.id !== todayId)
 })
+
+const visibleHistory = computed(() => (showAllHistory.value ? historyAssessments.value : historyAssessments.value.slice(0, 4)))
 
 const dimList = [
   { key: 'vocabulary', label: '词汇丰富度' },
@@ -349,7 +353,7 @@ async function fetchAll() {
     if (a.status === 'fulfilled') assessments.value = a.value.data ?? []
     if (d.status === 'fulfilled') daily.value = d.value.data ?? { today: null, streakDays: 0 }
 
-    // 最新诊断的四维分数（数据总览用）
+    // 最新诊断的四维分数（能力四维用）
     latestDims.value = null
     if (reports.value.length) {
       try {
@@ -370,7 +374,7 @@ async function practiceStage(item: StudyPlanItem) {
     ElMessage.info('正在按本阶段目标出题…')
     const r = await submitAiTask('/api/agent/task/assess', { planItemId: item.id })
     await waitTaskJson(r.data.taskId)
-    ElMessage.success('已布置本阶段作业，请在下方「当前阶段作业」完成')
+    ElMessage.success('已布置本阶段作业，请在下方「作业」完成')
     await fetchAll()
   } catch (e: any) {
     ElMessage.error(e?.message || '出题失败，请稍后重试')
@@ -446,122 +450,111 @@ onMounted(fetchAll)
 </script>
 
 <style scoped>
-.page { max-width: var(--content-max); }
-.head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 24px; }
-.head h2 { margin: 0; font-family: var(--font-serif); font-size: var(--fs-xl); color: var(--text-primary); }
-.sub { font-size: var(--fs-sm); color: var(--text-secondary); }
+.page { max-width: 1180px; }
+.head-stage {
+  font-size: var(--fs-sm); color: var(--accent);
+  background: var(--accent-soft); border-radius: 999px; padding: 4px 12px;
+}
 
-.content { display: flex; flex-direction: column; gap: 18px; }
+.wrap { display: flex; flex-direction: column; gap: 18px; }
+
+/* ── 学习状态条 ── */
+.hero {
+  display: flex; align-items: center; justify-content: space-between; gap: 28px;
+  padding: 24px 28px;
+  background: linear-gradient(135deg, var(--accent-soft) 0%, var(--bg-card) 62%);
+  border: 1px solid var(--border-color); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+.hero-main { min-width: 0; flex: 1; }
+.hero-kicker { margin: 0 0 6px; font-size: var(--fs-xs); color: var(--text-secondary); letter-spacing: 0.08em; }
+.hero-goal {
+  margin: 0 0 10px; font-family: var(--font-serif); font-size: var(--fs-xl);
+  color: var(--text-primary); line-height: 1.35;
+}
+.hero-goal.muted { color: var(--text-disabled); }
+.hero-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.hero-weak { font-size: var(--fs-xs); color: var(--text-secondary); }
+.hero-weak.muted { color: var(--text-disabled); }
+.hero-progress { display: flex; align-items: center; gap: 12px; margin-top: 16px; max-width: 460px; }
+.hero-progress :deep(.el-progress) { flex: 1; }
+.hero-progress-text { font-size: var(--fs-xs); color: var(--text-secondary); white-space: nowrap; }
+
+.hero-stats { display: flex; gap: 10px; flex-shrink: 0; }
+.hstat {
+  min-width: 84px; padding: 12px 14px; text-align: center;
+  background: rgba(255, 253, 249, 0.72); border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+}
+.hstat b { display: block; font-size: 22px; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.hstat span { font-size: var(--fs-xs); color: var(--text-secondary); }
+
+/* ── 两栏 ── */
+.dash {
+  display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 18px; align-items: start;
+}
+.dash-main, .dash-side { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
 .card {
   background: var(--bg-card); border: 1px solid var(--border-color);
-  border-radius: var(--radius-md); box-shadow: var(--shadow-sm); padding: 22px 24px;
+  border-radius: var(--radius-md); box-shadow: var(--shadow-sm); padding: 20px 22px;
 }
-.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.card-head-actions { display: flex; align-items: center; gap: 10px; }
-.card-title { margin: 0 0 6px; font-family: var(--font-serif); font-size: var(--fs-md); color: var(--text-primary); }
-.card-desc { margin: 0 0 14px; font-size: var(--fs-xs); color: var(--text-secondary); }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.card-title { margin: 0; font-family: var(--font-serif); font-size: var(--fs-md); color: var(--text-primary); }
+.card-desc { margin: 0; font-size: var(--fs-xs); color: var(--text-secondary); line-height: 1.7; }
+.card-note { font-size: var(--fs-xs); color: var(--text-disabled); }
+.hint { margin: 14px 0 0; font-size: var(--fs-xs); color: var(--text-disabled); line-height: 1.7; }
+.empty-inline { margin: 4px 0 0; }
 
-.profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; margin-top: 14px; }
-.profile-item { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.profile-item.span2 { grid-column: span 2; }
-.label { font-size: var(--fs-xs); color: var(--text-secondary); }
-.value.goal { font-size: var(--fs-base); font-weight: 600; color: var(--accent); }
-.point-tags { display: flex; flex-wrap: wrap; gap: 6px; }
-.empty-tip { font-size: var(--fs-xs); color: var(--text-disabled); }
-
-/* 数据总览 */
-.stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 14px 0 18px; }
-.stat-item {
-  text-align: center; padding: 14px 8px;
-  background: var(--bg-subtle); border-radius: var(--radius-sm);
+/* ── 学习路径时间线 ── */
+.timeline { list-style: none; margin: 0; padding: 4px 0 0; }
+.tl-item { position: relative; padding: 0 0 18px 40px; }
+.tl-item::before {
+  content: ''; position: absolute; left: 13px; top: 30px; bottom: 0; width: 2px;
+  background: var(--border-color);
 }
-.stat-val { font-size: 24px; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
-.stat-lbl { font-size: var(--fs-xs); color: var(--text-secondary); margin-top: 4px; }
-.skill-list { display: flex; flex-direction: column; gap: 10px; }
-.skill-row { display: flex; align-items: center; gap: 12px; }
-.skill-name { width: 80px; flex-shrink: 0; font-size: var(--fs-sm); color: var(--text-secondary); text-align: right; }
-.skill-bar { flex: 1; }
-.skill-val { width: 28px; flex-shrink: 0; font-size: var(--fs-sm); color: var(--text-secondary); text-align: right; font-variant-numeric: tabular-nums; }
-.skill-empty { margin: 0; }
+.tl-item:last-child { padding-bottom: 0; }
+.tl-item:last-child::before { display: none; }
+.tl-item.done::before { background: var(--accent-soft); }
+.tl-dot {
+  position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg-subtle); color: var(--text-secondary);
+  font-size: var(--fs-xs); font-weight: 600;
+}
+.tl-item.done .tl-dot { background: var(--accent-soft); color: var(--accent); }
+.tl-item.current .tl-dot { background: var(--accent); color: var(--text-inverse); box-shadow: 0 0 0 4px var(--accent-soft); }
+.tl-body {
+  padding: 14px 16px; border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+  background: var(--bg-card); transition: border-color 0.2s;
+}
+.tl-item.done .tl-body { background: var(--bg-subtle); }
+.tl-item.current .tl-body { border-color: var(--accent); background: var(--accent-soft); }
+.tl-head { display: flex; align-items: center; gap: 8px; }
+.tl-head h4 { margin: 0; font-family: var(--font-sans); font-size: var(--fs-base); color: var(--text-primary); }
+.tl-now {
+  font-size: 11px; color: var(--text-inverse); background: var(--accent);
+  border-radius: 999px; padding: 1px 8px;
+}
+.tl-content { margin: 6px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); line-height: 1.8; }
+.tl-foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.tl-score { font-size: var(--fs-xs); color: var(--accent); font-variant-numeric: tabular-nums; }
+.tl-lock { font-size: var(--fs-xs); color: var(--text-disabled); }
 
-/* 学习计划 */
-.plan-empty { padding: 8px 0 4px; }
-.plan-empty .card-desc { margin-bottom: 10px; }
+/* ── 空计划 ── */
+.empty-plan p { margin: 0 0 10px; font-size: var(--fs-sm); color: var(--text-secondary); line-height: 1.8; }
 .go-wenzi { font-size: var(--fs-sm); color: var(--accent); text-decoration: none; }
 .go-wenzi:hover { color: var(--accent-hover); text-decoration: underline; }
-.plan-progress { display: flex; align-items: center; gap: 14px; margin: 16px 0 18px; }
-.plan-progress :deep(.el-progress) { flex: 1; }
-.progress-text { font-size: var(--fs-sm); color: var(--text-secondary); white-space: nowrap; }
-.plan-items { display: flex; flex-direction: column; gap: 10px; }
-.plan-item {
-  display: flex; align-items: flex-start; gap: 14px; padding: 14px 16px;
-  border: 1px solid var(--border-color); border-radius: var(--radius-sm);
-  background: var(--bg-card); transition: border-color 0.2s, background 0.2s;
-}
-.plan-item:hover { border-color: var(--border-strong); }
-.plan-item.done { background: var(--bg-subtle); }
-.plan-item.current { border-color: var(--accent); background: var(--accent-soft); }
-.stage-no {
-  flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%;
-  background: var(--bg-subtle); color: var(--text-secondary); font-size: var(--fs-xs);
-  display: flex; align-items: center; justify-content: center; margin-top: 2px;
-}
-.plan-item.done .stage-no { background: var(--accent-soft); color: var(--accent); }
-.plan-item.current .stage-no { background: var(--accent); color: var(--text-inverse); }
-.plan-body { flex: 1; min-width: 0; }
-.plan-body h4 { margin: 0 0 4px; font-size: var(--fs-base); color: var(--text-primary); display: flex; align-items: center; gap: 8px; font-family: var(--font-sans); }
-.plan-body p { margin: 0; font-size: var(--fs-sm); color: var(--text-secondary); line-height: 1.8; }
-.plan-action { flex-shrink: 0; display: flex; align-items: center; gap: 6px; }
-.cur-tag { background: var(--accent); border-color: var(--accent); color: var(--text-inverse); }
-.evidence-score { font-size: var(--fs-xs); color: var(--accent); font-variant-numeric: tabular-nums; }
-.locked-tip { font-size: var(--fs-xs); color: var(--text-disabled); white-space: nowrap; }
-.judgement-hint { margin: 14px 0 0; }
 
-/* 每日一练 */
-.streak { font-size: var(--fs-xs); color: var(--text-secondary); }
-.streak b { color: var(--accent-amber); font-size: var(--fs-base); }
-.daily-box { border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 16px; }
-
-/* 诊断报告 */
-.diagnosis-list { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
-.diagnosis-row {
-  display: flex; align-items: center; gap: 16px; padding: 14px 16px;
-  border: 1px solid var(--border-color); border-radius: var(--radius-sm);
-  cursor: pointer; transition: border-color 0.2s, box-shadow 0.2s;
-}
-.diagnosis-row:hover { border-color: var(--accent); box-shadow: var(--shadow-sm); }
-.diagnosis-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.diagnosis-score {
-  flex-shrink: 0; width: 52px; height: 52px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: tabular-nums;
-}
-.diagnosis-score.good { background: var(--accent-soft); color: var(--accent); }
-.diagnosis-score.mid { background: var(--accent-amber-soft); color: var(--accent-amber); }
-.diagnosis-score.low { background: var(--accent-rouge-soft); color: var(--accent-rouge); }
-.diagnosis-body { flex: 1; min-width: 0; }
-.diagnosis-meta { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
-.time { font-size: var(--fs-xs); color: var(--text-disabled); }
-.diagnosis-summary {
-  margin: 0; font-size: var(--fs-sm); color: var(--text-secondary); line-height: 1.7;
-  overflow: hidden; text-overflow: ellipsis;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-}
-.diagnosis-arrow { flex-shrink: 0; font-size: var(--fs-xs); color: var(--text-disabled); }
-.diagnosis-row:hover .diagnosis-arrow { color: var(--accent); }
-
-/* 作业与练习 */
-.group-title {
-  margin: 18px 0 10px; font-size: var(--fs-sm); font-weight: 600;
-  color: var(--text-primary); font-family: var(--font-sans);
-}
-.group-title:first-of-type { margin-top: 4px; }
+/* ── 作业 ── */
 .assess-list { display: flex; flex-direction: column; gap: 12px; }
-.assess-item { padding: 16px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); }
-.assess-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.assess-item { padding: 14px 16px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); }
+.assess-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
 .kp-tag { background: var(--accent); border-color: var(--accent); color: var(--text-inverse); }
 .score-chip { font-size: var(--fs-sm); font-weight: 700; color: var(--accent-amber); }
 .answer-btn { margin-left: auto; }
+.time { font-size: var(--fs-xs); color: var(--text-disabled); }
 .q-label {
   flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
   width: 20px; height: 20px; margin-right: 8px; border-radius: var(--radius-xs);
@@ -572,13 +565,66 @@ onMounted(fetchAll)
 }
 .assess-answer { color: var(--text-secondary); }
 .assess-feedback { margin-bottom: 0; color: var(--accent); }
+.history-block { margin-top: 20px; padding-top: 16px; border-top: 1px dashed var(--border-color); }
+.group-title {
+  margin: 0 0 12px; font-size: var(--fs-sm); font-weight: 600;
+  color: var(--text-primary); font-family: var(--font-sans);
+}
+.more-btn { margin-top: 10px; }
 
-/* 作答弹窗 */
+/* ── 每日一练 ── */
+.daily-card { border-color: var(--accent-amber); background: var(--accent-amber-soft); }
+.daily-card .card-title { color: var(--accent-amber); }
+.streak { font-size: var(--fs-xs); color: var(--text-secondary); }
+.streak b { font-size: var(--fs-lg); color: var(--accent-amber); font-variant-numeric: tabular-nums; }
+.daily-top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.kp-text { font-size: var(--fs-xs); color: var(--text-inverse); background: var(--accent-amber); border-radius: 999px; padding: 2px 10px; }
+.daily-score { font-size: var(--fs-sm); font-weight: 700; color: var(--accent-amber); }
+.daily-pending { font-size: var(--fs-xs); color: var(--text-secondary); }
+.daily-q {
+  margin: 0 0 10px; font-size: var(--fs-sm); color: var(--text-primary); line-height: 1.8;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.daily-feedback { margin: 0; font-size: var(--fs-xs); color: var(--text-secondary); line-height: 1.7; }
+.daily-btn { margin-top: 2px; }
+
+/* ── 能力四维 ── */
+.skill-list { display: flex; flex-direction: column; gap: 10px; }
+.skill-row { display: flex; align-items: center; gap: 10px; }
+.skill-name { width: 76px; flex-shrink: 0; font-size: var(--fs-xs); color: var(--text-secondary); text-align: right; }
+.skill-bar { flex: 1; }
+.skill-val { width: 26px; flex-shrink: 0; font-size: var(--fs-xs); color: var(--text-secondary); text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ── 最近诊断 ── */
+.report-list { display: flex; flex-direction: column; gap: 8px; max-height: 340px; overflow-y: auto; }
+.report-row {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+  border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+  cursor: pointer; transition: border-color 0.2s;
+}
+.report-row:hover { border-color: var(--accent); }
+.report-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.report-score {
+  flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: var(--fs-sm); font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.report-score.good { background: var(--accent-soft); color: var(--accent); }
+.report-score.mid { background: var(--accent-amber-soft); color: var(--accent-amber); }
+.report-score.low { background: var(--accent-rouge-soft); color: var(--accent-rouge); }
+.report-body { min-width: 0; flex: 1; }
+.report-summary {
+  margin: 0 0 2px; font-size: var(--fs-xs); color: var(--text-secondary); line-height: 1.6;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+/* ── 作答弹窗 ── */
 .answer-box { display: flex; flex-direction: column; gap: 14px; }
 .answer-tags { display: flex; gap: 8px; }
 .answer-q p { margin: 10px 0 0; font-size: var(--fs-base); line-height: 1.9; color: var(--text-primary); }
 .answer-tip { margin: 0; font-size: var(--fs-xs); color: var(--text-secondary); line-height: 1.7; }
 
+/* ── 诊断详情弹窗 ── */
 .report-overall {
   display: flex; gap: 16px; align-items: center; padding-bottom: 16px;
   border-bottom: 1px solid var(--border-color); margin-bottom: 16px;
@@ -601,13 +647,17 @@ onMounted(fetchAll)
 .dim-suggestions { margin: 0; padding-left: 20px; }
 .dim-suggestions li { font-size: var(--fs-sm); color: var(--accent); line-height: 1.9; }
 
+/* 断点 900px：笔记本常见的 1000~1280 宽仍保留两栏，只有平板竖屏/手机才降为单列 */
+@media (max-width: 900px) {
+  .dash { grid-template-columns: 1fr; }
+  .hero { flex-direction: column; align-items: stretch; gap: 18px; }
+  .hero-stats { justify-content: space-between; }
+}
 @media (max-width: 768px) {
-  .head { flex-direction: column; align-items: flex-start; gap: 4px; }
-  .profile-grid { grid-template-columns: 1fr; }
-  .profile-item.span2 { grid-column: span 1; }
-  .card-head { flex-direction: column; align-items: flex-start; gap: 8px; }
-  .card-head-actions { flex-wrap: wrap; }
-  .plan-item { flex-wrap: wrap; }
-  .plan-action { width: 100%; justify-content: flex-end; }
+  .hero-goal { font-size: var(--fs-lg); }
+  .hero-stats { flex-wrap: wrap; }
+  .hstat { flex: 1; min-width: 0; }
+  .card-head { flex-wrap: wrap; }
+  .tl-item { padding-left: 34px; }
 }
 </style>
