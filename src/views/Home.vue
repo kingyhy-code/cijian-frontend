@@ -87,7 +87,7 @@ onActivated(loadFeed)
 .home-page {
   max-width: 960px;
   margin: 0 auto;
-  padding: 56px 24px 80px;
+  padding: 44px 24px 72px;
 }
 
 /* ═══ 主视觉 ═══ */
@@ -111,7 +111,7 @@ onActivated(loadFeed)
   font-size: var(--fs-md);
   line-height: 1.9;
   color: var(--text-secondary);
-  margin: 0 0 40px;
+  margin: 0 0 32px;
 }
 
 .characters {
@@ -119,10 +119,10 @@ onActivated(loadFeed)
   justify-content: center;
   align-items: flex-end;
   gap: 20px;
-  margin-bottom: 44px;
+  margin-bottom: 36px;
 }
 .characters img {
-  height: 150px;
+  height: 136px;
   width: auto;
   object-fit: contain;
   transition: transform 0.25s ease;
@@ -149,14 +149,15 @@ onActivated(loadFeed)
 /* ═══ 入口 ═══ */
 .entries {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
-  margin-top: 64px;
+  margin-top: 52px;
 }
 .entry {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
   padding: 18px 16px;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
@@ -194,10 +195,11 @@ onActivated(loadFeed)
 .feed-more { font-size: var(--fs-sm); color: var(--accent); }
 .feed-more:hover { color: var(--accent-hover); }
 
-.feed-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.feed-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .feed-item {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   padding: 18px 20px;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
