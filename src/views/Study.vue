@@ -63,23 +63,20 @@
                     </div>
                     <p class="tl-content">{{ item.content }}</p>
                     <div class="tl-foot">
-                      <template v-if="item.status === 1">
+                      <span v-if="item.status === 1">
                         <span v-if="item.evidenceScore != null" class="tl-score">判定 {{ item.evidenceScore }} 分</span>
                         <el-button
                           v-if="item.evidenceDiagnosisId" size="small" text
                           @click="openReport(item.evidenceDiagnosisId)"
                         >查看判定依据</el-button>
-                      </template>
-                      <el-button
-                        v-else-if="item.id === plan.currentItemId" type="primary" size="small"
-                        :loading="stageGeneratingId === item.id" @click="practiceStage(item)"
-                      >练这一阶段</el-button>
+                      </span>
+                      <span v-else-if="item.id === plan.currentItemId" class="tl-now-hint">在「问字」布置本阶段作业</span>
                       <span v-else class="tl-lock">完成上一阶段后解锁</span>
                     </div>
                   </div>
                 </li>
               </ol>
-              <p class="hint">阶段是否完成由教练判定：提交本阶段作业并通过评估后自动通过，无需手动勾选。</p>
+              <p class="hint">阶段是否完成由教练判定：在「问字」提交本阶段作业并通过评估后自动通过，这里只做记录。</p>
             </template>
 
             <div v-else class="empty-plan">
@@ -101,7 +98,6 @@
                   <span v-if="a.userAnswer" class="score-chip">{{ a.aiScore }} 分</span>
                   <el-tag v-else size="small" type="warning" effect="plain">待完成</el-tag>
                   <span class="time">{{ formatDate(a.createdAt) }}</span>
-                  <el-button v-if="!a.userAnswer" size="small" type="primary" class="answer-btn" @click="openAnswer(a)">去作答</el-button>
                 </div>
                 <p class="assess-question"><span class="q-label">题</span>{{ a.question }}</p>
                 <template v-if="a.userAnswer">
@@ -111,7 +107,7 @@
               </div>
             </div>
             <p v-else class="card-desc empty-inline">
-              {{ plan ? '当前阶段还没有作业，点上方阶段的「练这一阶段」布置' : '生成学习计划后，作业会按阶段布置到这里' }}
+              {{ plan ? '当前阶段还没有作业，去「问字」点「布置本阶段作业」' : '生成学习计划后，作业会在「问字」按阶段布置，这里只做记录' }}
             </p>
 
             <div v-if="historyAssessments.length" class="history-block">
@@ -124,7 +120,6 @@
                     <span v-if="a.userAnswer" class="score-chip">{{ a.aiScore }} 分</span>
                     <el-tag v-else size="small" type="warning" effect="plain">待完成</el-tag>
                     <span class="time">{{ formatDate(a.createdAt) }}</span>
-                    <el-button v-if="!a.userAnswer" size="small" type="primary" class="answer-btn" @click="openAnswer(a)">去作答</el-button>
                   </div>
                   <p class="assess-question"><span class="q-label">题</span>{{ a.question }}</p>
                   <template v-if="a.userAnswer">
@@ -137,6 +132,25 @@
                 v-if="historyAssessments.length > 4" size="small" text type="primary"
                 class="more-btn" @click="showAllHistory = !showAllHistory"
               >{{ showAllHistory ? '收起' : `显示全部 ${historyAssessments.length} 份` }}</el-button>
+            </div>
+          </section>
+
+          <!-- 历史计划归档：换目标后旧计划置归档，只做记录（作业入口统一在「问字」） -->
+          <section v-if="archivedPlans.length" class="card">
+            <div class="card-head">
+              <h3 class="card-title">历史计划</h3>
+              <span class="card-note">共 {{ archivedPlans.length }} 份</span>
+            </div>
+            <div class="plan-archive">
+              <div v-for="p in archivedPlans" :key="p.id" class="archive-row">
+                <span class="archive-status" :class="p.status === 2 ? 'done' : 'archived'">
+                  {{ p.status === 2 ? '已完成' : '已归档' }}
+                </span>
+                <div class="archive-body">
+                  <p class="archive-goal">{{ p.goal }}</p>
+                  <span class="time">{{ formatDate(p.createdAt) }} · {{ p.completedItems }}/{{ p.totalItems }} 阶段 · {{ p.completionRate }}%</span>
+                </div>
+              </div>
             </div>
           </section>
         </div>
@@ -156,11 +170,11 @@
               </div>
               <p class="daily-q">{{ daily.today.question }}</p>
               <p v-if="daily.today.userAnswer" class="daily-feedback">{{ daily.today.aiFeedback }}</p>
-              <el-button v-else type="primary" size="small" class="daily-btn" @click="openAnswer(daily.today)">去作答</el-button>
+              <p v-else class="card-desc">去「问字」完成今日练习，答完这里会记录分数与反馈</p>
             </template>
             <template v-else>
-              <p class="card-desc">今天还没练习题，按你的薄弱点出 1 道，保持手感</p>
-              <el-button type="primary" size="small" :loading="dailyGenerating" @click="claimDaily">领取今日练习</el-button>
+              <p class="card-desc">今天还没练习题，在「问字」领取今日练习，按薄弱点出 1 道</p>
+              <router-link class="go-wenzi" to="/wenzi">去「问字」领取今日练习 →</router-link>
             </template>
           </section>
 
@@ -202,25 +216,6 @@
       </div>
     </div>
 
-    <!-- 作业作答 -->
-    <el-dialog v-model="answerVisible" title="完成作业" width="600px" top="8vh">
-      <div v-if="answerTarget" class="answer-box">
-        <div class="answer-q">
-          <div class="answer-tags">
-            <el-tag size="small" effect="dark" class="kp-tag">{{ answerTarget.knowledgePoint }}</el-tag>
-            <el-tag size="small" effect="plain" :type="sourceTagType(answerTarget.source)">{{ sourceLabel(answerTarget.source) }}</el-tag>
-          </div>
-          <p>{{ answerTarget.question }}</p>
-        </div>
-        <el-input v-model="answerText" type="textarea" :rows="6" placeholder="在此写下你的作答…" />
-        <p v-if="answerTarget.planItemId" class="answer-tip">提交后由教练评分并判定本阶段是否通过；未达标会指出差距，修改后可重做本阶段作业。</p>
-      </div>
-      <template #footer>
-        <el-button @click="answerVisible = false">取消</el-button>
-        <el-button type="primary" :loading="answerSubmitting" :disabled="!answerText.trim()" @click="submitAnswer">提交评估</el-button>
-      </template>
-    </el-dialog>
-
     <!-- 诊断报告详情 -->
     <el-dialog v-model="reportVisible" title="四维诊断报告" width="640px" top="6vh">
       <div v-if="reportDetail" v-loading="detailLoading">
@@ -253,14 +248,12 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
 import {
   getStudyProfile, getStudyPlan, getDailyPractice,
-  getAssessments, getDiagnosisList, getDiagnosisDetail,
-  type StudyProfile, type StudyPlan, type StudyPlanItem, type DailyPractice,
-  type DiagnosisReport, type DiagnosisReportSummary, type Assessment,
+  getAssessments, getDiagnosisList, getDiagnosisDetail, getPlans,
+  type StudyProfile, type StudyPlan, type DailyPractice,
+  type DiagnosisReport, type DiagnosisReportSummary, type Assessment, type PlanSummary,
 } from '@/api/study'
-import { submitAiTask, waitTask } from '@/api/agent'
 import { formatDate } from '@/utils/date'
 
 const router = useRouter()
@@ -270,22 +263,16 @@ const plan = ref<StudyPlan | null>(null)
 const reports = ref<DiagnosisReportSummary[]>([])
 const assessments = ref<Assessment[]>([])
 const daily = ref<DailyPractice>({ today: null, streakDays: 0 })
+/** 历史计划（已完成/已归档）：学习中心只做记录，不提供入口 */
+const plans = ref<PlanSummary[]>([])
 /** 最新诊断的四维分数（能力四维用） */
 const latestDims = ref<DiagnosisReport['dims'] | null>(null)
 /** 往期练习是否展开全部 */
 const showAllHistory = ref(false)
 
-const stageGeneratingId = ref<number | null>(null)
-const dailyGenerating = ref(false)
 const reportVisible = ref(false)
 const detailLoading = ref(false)
 const reportDetail = ref<DiagnosisReport | null>(null)
-
-// ── 作业：作答 ──
-const answerVisible = ref(false)
-const answerTarget = ref<Assessment | null>(null)
-const answerText = ref('')
-const answerSubmitting = ref(false)
 
 const levelType = computed(() => (profile.value?.level === '高级' ? 'success' : profile.value?.level === '初级' ? 'warning' : 'primary'))
 /** 目标文案：画像里的目标优先；画像是空的（如从问字直接生成计划）时回落到计划目标，避免"有计划却显示未设定目标" */
@@ -313,6 +300,9 @@ const historyAssessments = computed(() => {
 
 const visibleHistory = computed(() => (showAllHistory.value ? historyAssessments.value : historyAssessments.value.slice(0, 4)))
 
+/** 历史计划：当前计划之外的已完成/已归档计划，按时间倒序做记录展示 */
+const archivedPlans = computed(() => plans.value.filter((p) => p.id !== plan.value?.id))
+
 const dimList = [
   { key: 'vocabulary', label: '词汇丰富度' },
   { key: 'sentence', label: '句式多样性' },
@@ -339,21 +329,12 @@ function sourceTagType(source: string): 'primary' | 'warning' | 'info' {
 }
 
 /** 等任务终态（SSE 推送优先 + 轮询兜底），返回 result 里的业务 JSON */
-async function waitTaskJson(taskId: number): Promise<Record<string, unknown>> {
-  const task = await waitTask(taskId)
-  try {
-    return task.result ? JSON.parse(task.result) : {}
-  } catch {
-    return {}
-  }
-}
-
 async function fetchAll() {
   loading.value = true
   try {
-    // 画像/计划/报告/作业/每日一练相互独立，单个失败不阻塞其余区块
-    const [p, pl, r, a, d] = await Promise.allSettled([
-      getStudyProfile(), getStudyPlan(), getDiagnosisList(), getAssessments(), getDailyPractice(),
+    // 画像/计划/报告/作业/每日一练/历史计划相互独立，单个失败不阻塞其余区块
+    const [p, pl, r, a, d, ps] = await Promise.allSettled([
+      getStudyProfile(), getStudyPlan(), getDiagnosisList(), getAssessments(), getDailyPractice(), getPlans(),
     ])
     if (p.status === 'fulfilled') profile.value = p.value.data ?? null
     // 「暂无学习计划」属正常空态（getStudyPlan 已静默），失败即视为无计划
@@ -361,6 +342,7 @@ async function fetchAll() {
     if (r.status === 'fulfilled') reports.value = r.value.data ?? []
     if (a.status === 'fulfilled') assessments.value = a.value.data ?? []
     if (d.status === 'fulfilled') daily.value = d.value.data ?? { today: null, streakDays: 0 }
+    if (ps.status === 'fulfilled') plans.value = ps.value.data ?? []
 
     // 最新诊断的四维分数（能力四维用）
     latestDims.value = null
@@ -375,74 +357,7 @@ async function fetchAll() {
   }
 }
 
-/** 按当前阶段布置作业（知识点与达标要求都取该阶段） */
-async function practiceStage(item: StudyPlanItem) {
-  if (stageGeneratingId.value) return
-  stageGeneratingId.value = item.id
-  try {
-    ElMessage.info('正在按本阶段目标出题…')
-    const r = await submitAiTask('/api/agent/task/assess', { planItemId: item.id })
-    await waitTaskJson(r.data.taskId)
-    ElMessage.success('已布置本阶段作业，请在下方「作业」完成')
-    await fetchAll()
-  } catch (e: any) {
-    ElMessage.error(e?.message || '出题失败，请稍后重试')
-  } finally {
-    stageGeneratingId.value = null
-  }
-}
-
-/** 领取今日每日一练（后端一天一题幂等，重复领取返回当天原题） */
-async function claimDaily() {
-  if (dailyGenerating.value) return
-  dailyGenerating.value = true
-  try {
-    ElMessage.info('正在出今日练习…')
-    const r = await submitAiTask('/api/agent/task/assess/daily', {})
-    await waitTaskJson(r.data.taskId)
-    ElMessage.success('今日练习已就绪')
-    await fetchAll()
-  } catch (e: any) {
-    ElMessage.error(e?.message || '出题失败，请稍后重试')
-  } finally {
-    dailyGenerating.value = false
-  }
-}
-
-function openAnswer(a: Assessment) {
-  answerTarget.value = a
-  answerText.value = ''
-  answerVisible.value = true
-}
-
-async function submitAnswer() {
-  const answer = answerText.value.trim()
-  if (!answerTarget.value || !answer || answerSubmitting.value) return
-  answerSubmitting.value = true
-  try {
-    const r = await submitAiTask('/api/agent/task/assess/answer', {
-      assessmentId: answerTarget.value.id,
-      answer,
-    })
-    const result = await waitTaskJson(r.data.taskId)
-    answerVisible.value = false
-    if (result.planFinished === true) {
-      ElMessage.success('太棒了，这个学习计划的全部阶段都已通过')
-    } else if (result.passed === true) {
-      ElMessage.success('教练判定本阶段已通过，阶段自动完成')
-    } else if (answerTarget.value.planItemId) {
-      ElMessage.warning('本阶段尚未达标，反馈里已写明差距，修改后可再练一次')
-    } else {
-      ElMessage.success('评估完成，已生成诊断报告')
-    }
-    await fetchAll()
-  } catch (e: any) {
-    ElMessage.error(e?.message || '评估失败，请稍后重试')
-  } finally {
-    answerSubmitting.value = false
-  }
-}
-
+/** 打开四维诊断报告详情（记录查看入口，作业作答已迁到「问字」） */
 async function openReport(id: number) {
   reportVisible.value = true
   detailLoading.value = true
@@ -559,7 +474,23 @@ onMounted(fetchAll)
 .tl-content { margin: 6px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); line-height: 1.8; }
 .tl-foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .tl-score { font-size: var(--fs-xs); color: var(--accent); font-variant-numeric: tabular-nums; }
+.tl-now-hint { font-size: var(--fs-xs); color: var(--accent); }
 .tl-lock { font-size: var(--fs-xs); color: var(--text-disabled); }
+
+/* ── 历史计划归档 ── */
+.plan-archive { display: flex; flex-direction: column; gap: 10px; }
+.archive-row { display: flex; gap: 12px; align-items: flex-start; }
+.archive-status {
+  flex-shrink: 0; font-size: var(--fs-xs); padding: 2px 8px; border-radius: 999px;
+  background: var(--bg-subtle); color: var(--text-secondary);
+}
+.archive-status.archived { color: var(--text-disabled); }
+.archive-status.done { color: var(--accent); background: var(--accent-soft); }
+.archive-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.archive-goal {
+  margin: 0; font-size: var(--fs-sm); color: var(--text-primary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 
 /* ── 空计划 ── */
 .empty-plan p { margin: 0 0 10px; font-size: var(--fs-sm); color: var(--text-secondary); line-height: 1.8; }
@@ -572,7 +503,6 @@ onMounted(fetchAll)
 .assess-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
 .kp-tag { background: var(--accent); border-color: var(--accent); color: var(--text-inverse); }
 .score-chip { font-size: var(--fs-sm); font-weight: 700; color: var(--accent-amber); }
-.answer-btn { margin-left: auto; }
 .time { font-size: var(--fs-xs); color: var(--text-disabled); }
 .q-label {
   flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
@@ -605,7 +535,6 @@ onMounted(fetchAll)
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
 .daily-feedback { margin: 0; font-size: var(--fs-xs); color: var(--text-secondary); line-height: 1.7; }
-.daily-btn { margin-top: 2px; }
 
 /* ── 能力四维 ── */
 .skill-list { display: flex; flex-direction: column; gap: 10px; }
@@ -636,12 +565,6 @@ onMounted(fetchAll)
   margin: 0 0 2px; font-size: var(--fs-xs); color: var(--text-secondary); line-height: 1.6;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-
-/* ── 作答弹窗 ── */
-.answer-box { display: flex; flex-direction: column; gap: 14px; }
-.answer-tags { display: flex; gap: 8px; }
-.answer-q p { margin: 10px 0 0; font-size: var(--fs-base); line-height: 1.9; color: var(--text-primary); }
-.answer-tip { margin: 0; font-size: var(--fs-xs); color: var(--text-secondary); line-height: 1.7; }
 
 /* ── 诊断详情弹窗 ── */
 .report-overall {

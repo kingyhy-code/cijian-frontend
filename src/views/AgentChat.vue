@@ -29,7 +29,7 @@
         <div class="chat-head">
           <img src="/ai-mascot.png" class="chat-head-avatar" alt="教练" />
           <span>辞间教练</span>
-          <span class="chat-head-tip">说出你的学习目标即可生成计划；作业与诊断在「学习中心」</span>
+          <span class="chat-head-tip">说出目标即可生成计划；作业在这里完成，学习中心只存记录</span>
         </div>
 
         <!-- 教学阶段：后端按 诊断→讲解→练习→批改→重写 自动推进，这里显式告诉用户当前在哪一步 -->
@@ -42,6 +42,47 @@
           </template>
         </div>
         <p class="stage-hint">{{ stageHint }}</p>
+
+        <!-- 计划作业入口：只有存在学习计划时才出现 -->
+        <div v-if="plan" class="plan-card">
+          <div class="pc-head">
+            <span class="pc-title">
+              <template v-if="plan.status === 2">学习计划已全部通过</template>
+              <template v-else>第 {{ plan.currentStageIndex }}/{{ plan.totalItems }} 阶段 · {{ currentItem?.name || '—' }}</template>
+            </span>
+            <router-link to="/study" class="pc-link">学习记录 →</router-link>
+          </div>
+          <template v-if="plan.status !== 2 && currentItem">
+            <p class="pc-content">{{ currentItem.content }}</p>
+            <div class="pc-actions">
+              <el-button
+                v-if="!stageTask" size="small" type="primary"
+                :loading="assigning" @click="assignStageTask"
+              >布置本阶段作业</el-button>
+              <el-button
+                v-else-if="!stageTask.userAnswer" size="small" type="primary"
+                :loading="assigning" @click="openAnswer(stageTask)"
+              >作答本阶段作业</el-button>
+              <span v-else class="pc-done">
+                本阶段作业已提交<template v-if="stageTask.aiScore"> · {{ stageTask.aiScore }} 分</template>
+                <el-button size="small" text type="primary" @click="assignStageTask">再练一次</el-button>
+              </span>
+            </div>
+          </template>
+        </div>
+
+        <!-- 每日一练：独立于学习计划，没有计划时也能领题保持手感 -->
+        <div class="daily-entry">
+          <span class="de-label">每日一练</span>
+          <span class="de-text">
+            <template v-if="!daily.today">今天还没领题</template>
+            <template v-else-if="daily.today.userAnswer">今日已练 · {{ daily.today.aiScore }} 分</template>
+            <template v-else>今日题目待作答</template>
+          </span>
+          <el-button v-if="!daily.today" size="small" text type="primary" :loading="dailyLoading" @click="claimDaily">领取</el-button>
+          <el-button v-else-if="!daily.today.userAnswer" size="small" text type="primary" @click="openAnswer(daily.today)">作答</el-button>
+          <span class="de-streak">连续 {{ daily.streakDays }} 天</span>
+        </div>
 
         <!-- 写作模式：对话区变成写作区 -->
         <div class="writing-full" v-if="writingMode">
@@ -61,6 +102,26 @@
             </el-button>
             <!-- 练习稿不能只留在对话里：直接送去写作页，改完就能发布进作品流 -->
             <el-button :disabled="!writingContent.trim()" @click="sendToEditor(writingContent, writingTopic)">存到写作页</el-button>
+          </div>
+        </div>
+
+        <!-- 计划作业作答：题目来自「布置本阶段作业」或今日一练，提交后由 AI 判定阶段是否达标 -->
+        <div class="writing-full" v-else-if="answerMode && answerTarget">
+          <div class="writing-full-head">
+            <span>📝 {{ answerTarget.knowledgePoint || '作业' }}</span>
+            <el-button size="small" text @click="answerMode = false">取消</el-button>
+          </div>
+          <p class="answer-question">{{ answerTarget.question }}</p>
+          <textarea
+            v-model="answerText"
+            class="writing-full-editor"
+            placeholder="按题目要求写下你的作答…"
+          />
+          <div class="writing-full-actions">
+            <el-button type="primary" :loading="answerSubmitting" :disabled="!answerText.trim()" @click="submitAnswer">
+              提交评估
+            </el-button>
+            <span class="answer-tip">提交后由教练评分；阶段作业达标即自动完成本阶段</span>
           </div>
         </div>
 
@@ -144,7 +205,10 @@ import { ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
 import { useEditorStore } from '@/stores/editor'
 import { Paperclip } from '@element-plus/icons-vue'
-import { getDiagnosisDetail, type DiagnosisReport } from '@/api/study'
+import {
+  getDiagnosisDetail, getStudyPlan, getAssessments, getAssessment, getDailyPractice,
+  type DiagnosisReport, type StudyPlan, type StudyPlanItem, type Assessment, type DailyPractice,
+} from '@/api/study'
 import {
   chatStream,
   submitAiTask,
@@ -240,6 +304,8 @@ async function newConversation() {
 
 onMounted(async () => {
   await loadConversations()
+  // 计划与作业状态决定顶部卡片的入口，和会话列表并行拉取
+  refreshStudy()
   const saved = Number(localStorage.getItem(convKey) || 0)
   const target = conversations.value.find(c => c.id === saved) || conversations.value[0]
   if (target) {
@@ -249,8 +315,11 @@ onMounted(async () => {
   }
 })
 
-// keep-alive 切换回来时自动滚到底部
-onActivated(() => { nextTick(() => scrollBottom()) })
+// keep-alive 切换回来时自动滚到底部，并刷新计划/作业务业状态（可能在学习中心看过记录）
+onActivated(() => {
+  nextTick(() => scrollBottom())
+  refreshStudy()
+})
 
 // ── 写作区 ──
 const writingMode = ref(false)
@@ -366,6 +435,148 @@ function triggerStudyPlan(goal: string) {
         .catch((e: Error) => ElMessage.error(e.message || '学习计划生成失败'))
     })
     .catch(() => { /* 计划生成提交失败不阻塞对话 */ })
+}
+
+// ── 学习计划作业：入口在对话窗口，学习中心只做记录 ──
+const plan = ref<StudyPlan | null>(null)
+const assigning = ref(false)
+/** 当前阶段最新一份作业（未作答优先，便于接着做） */
+const stageTask = ref<Assessment | null>(null)
+const answerMode = ref(false)
+const answerTarget = ref<Assessment | null>(null)
+const answerText = ref('')
+const answerSubmitting = ref(false)
+const daily = ref<DailyPractice>({ today: null, streakDays: 0 })
+const dailyLoading = ref(false)
+
+const currentItem = computed<StudyPlanItem | null>(() => {
+  const p = plan.value
+  if (!p?.currentItemId) return null
+  return p.items.find((i) => i.id === p.currentItemId) ?? null
+})
+
+async function refreshStudy() {
+  try {
+    const r = await getStudyPlan()
+    plan.value = r.data ?? null
+  } catch { plan.value = null }
+  await Promise.all([refreshStageTask(), refreshDaily()])
+}
+
+async function refreshStageTask() {
+  const itemId = plan.value?.currentItemId
+  if (!itemId) { stageTask.value = null; return }
+  try {
+    const r = await getAssessments()
+    const list = (r.data || []).filter((a) => a.planItemId === itemId)
+    stageTask.value = list.find((a) => !a.userAnswer) || list[0] || null
+  } catch { stageTask.value = null }
+}
+
+async function refreshDaily() {
+  try {
+    const r = await getDailyPractice()
+    daily.value = r.data ?? { today: null, streakDays: 0 }
+  } catch { /* 无计划/无数据时保持空态 */ }
+}
+
+/** 按当前阶段布置作业：出题结果直接进作答区，不在页面之间跳转 */
+async function assignStageTask() {
+  const itemId = plan.value?.currentItemId
+  if (!itemId || assigning.value) return
+  assigning.value = true
+  try {
+    ElMessage.info('正在按本阶段目标出题…')
+    const r = await submitAiTask('/api/agent/task/assess', { planItemId: itemId })
+    const task = await waitTask(r.data.taskId)
+    const result: any = task.result ? JSON.parse(task.result) : {}
+    const id = Number(result.assessmentId || 0)
+    if (id) {
+      const d = await getAssessment(id)
+      if (d.data) {
+        answerTarget.value = d.data
+        answerText.value = ''
+        answerMode.value = true
+      }
+    }
+    await refreshStageTask()
+  } catch (e: any) {
+    ElMessage.error(e?.message || '出题失败，请稍后重试')
+  } finally {
+    assigning.value = false
+  }
+}
+
+async function claimDaily() {
+  if (dailyLoading.value) return
+  dailyLoading.value = true
+  try {
+    const r = await submitAiTask('/api/agent/task/assess/daily', {})
+    await waitTask(r.data.taskId)
+    await refreshDaily()
+    if (daily.value.today && !daily.value.today.userAnswer) openAnswer(daily.value.today)
+  } catch (e: any) {
+    ElMessage.error(e?.message || '领取失败，请稍后重试')
+  } finally {
+    dailyLoading.value = false
+  }
+}
+
+function openAnswer(a: Assessment) {
+  answerTarget.value = a
+  answerText.value = ''
+  answerMode.value = true
+}
+
+/** 提交作业作答：异步评估 → 结果进对话流 → 刷新阶段/每日一练状态 */
+async function submitAnswer() {
+  const ans = answerText.value.trim()
+  const target = answerTarget.value
+  if (!ans || !target || answerSubmitting.value) return
+  answerSubmitting.value = true
+  try {
+    const r = await submitAiTask('/api/agent/task/assess/answer', { assessmentId: target.id, answer: ans })
+    const task = await waitTask(r.data.taskId)
+    const result: any = task.result ? JSON.parse(task.result) : {}
+    answerMode.value = false
+    answerText.value = ''
+
+    const lines = ['### 作业评估完成']
+    if (result.diagnosisId) {
+      try {
+        const d = await getDiagnosisDetail(Number(result.diagnosisId))
+        const rep: DiagnosisReport | null = d.data
+        if (rep) {
+          lines.push(
+            `**综合评分：${rep.overallScore} 分**`,
+            rep.summary,
+            `- 词汇丰富度：${rep.dims.vocabulary?.score ?? '-'}`,
+            `- 句式多样性：${rep.dims.sentence?.score ?? '-'}`,
+            `- 谋篇布局：${rep.dims.structure?.score ?? '-'}`,
+            `- 语言风格：${rep.dims.style?.score ?? '-'}`,
+          )
+        }
+      } catch { /* 报告详情读取失败不影响结论 */ }
+    }
+    if (result.planFinished === true) lines.push('\n**这个学习计划的全部阶段都已通过。**')
+    else if (result.passed === true) lines.push('\n**教练判定本阶段已通过，阶段自动完成。**')
+    else if (target.planItemId) lines.push('\n**本阶段尚未达标**，按上面的建议修改后可以再练一次。')
+    chat.value.push({ role: 'assistant', content: lines.join('\n'), time: nowTime() })
+
+    // 提交作业即进入批改阶段（与后端「练习阶段不自动推进」的规则配合）
+    try {
+      const id = await ensureConversationId()
+      await updateConversationStage(id, 'review')
+      loadConversations()
+    } catch { /* 阶段切换失败不影响评估结果 */ }
+
+    await nextTick(() => scrollBottom())
+    await refreshStudy()
+  } catch (e: any) {
+    ElMessage.error(e?.message || '评估失败，请稍后重试')
+  } finally {
+    answerSubmitting.value = false
+  }
 }
 
 async function send() {
@@ -618,6 +829,37 @@ function scheduleScroll() {
 .quick-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* 计划生成结果卡片 */
+/* 计划作业卡：作业入口在对话里，学习中心只做记录 */
+.plan-card {
+  margin: 10px 24px 0; padding: 12px 14px; flex-shrink: 0;
+  background: var(--bg-card); border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+}
+.pc-head { display: flex; align-items: center; gap: 8px; }
+.pc-title { font-size: var(--fs-sm); font-weight: 600; color: var(--text-primary); }
+.pc-link { margin-left: auto; font-size: var(--fs-xs); color: var(--accent); white-space: nowrap; }
+.pc-content {
+  margin: 6px 0 0; font-size: var(--fs-xs); line-height: 1.7; color: var(--text-secondary);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.pc-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.pc-done { display: flex; align-items: center; gap: 4px; font-size: var(--fs-xs); color: var(--text-secondary); }
+/* 每日一练独立入口：轻量一行，与计划卡区分开 */
+.daily-entry {
+  display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+  margin: 8px 24px 0; padding: 6px 14px;
+  font-size: var(--fs-xs);
+  border-left: 2px solid var(--accent-amber);
+}
+.de-label { color: var(--text-primary); font-weight: 500; }
+.de-text { color: var(--text-secondary); }
+.de-streak { margin-left: auto; color: var(--text-disabled); }
+.answer-question {
+  margin: 0 0 12px; padding: 12px 14px; font-size: var(--fs-sm); line-height: 1.8;
+  color: var(--text-primary); background: var(--bg-subtle); border-radius: var(--radius-sm);
+}
+.answer-tip { font-size: var(--fs-xs); color: var(--text-disabled); }
+
 .plan-banner {
   display: flex; align-items: center; gap: 14px; margin: 0 24px 10px;
   padding: 12px 16px; border-radius: var(--radius-sm);

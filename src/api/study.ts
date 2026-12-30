@@ -27,7 +27,7 @@ export interface StudyPlanItem {
 export interface StudyPlan {
   id: number
   goal: string
-  status: number // 1 进行中 2 已完成
+  status: number // 1 进行中 2 已完成 3 已归档（换新计划时旧计划归档）
   totalItems: number
   completedItems: number
   completionRate: number
@@ -38,6 +38,17 @@ export interface StudyPlan {
   /** 当前阶段序号（从 1 开始）；全部完成时为总阶段数 */
   currentStageIndex: number
   items: StudyPlanItem[]
+}
+
+/** 历史计划摘要（学习中心归档区）：不带阶段明细，按创建时间倒序 */
+export interface PlanSummary {
+  id: number
+  goal: string
+  status: number // 1 进行中 2 已完成 3 已归档
+  totalItems: number
+  completedItems: number
+  completionRate: number
+  createdAt: string
 }
 
 export interface DiagnosisDim {
@@ -105,6 +116,16 @@ export function getDailyPractice() {
 export function getAssessments() {
   return get<{ records: Assessment[] }>('/api/study/assessments', { page: 1, size: 50 })
     .then((res) => ({ ...res, data: res.data?.records ?? [] }))
+}
+
+/** 历史计划列表（进行中/已完成/已归档，倒序）：学习中心只做记录展示 */
+export function getPlans() {
+  return get<PlanSummary[]>('/api/study/plans')
+}
+
+/** 单条作业详情（对话窗口出题后按 assessmentId 取题面作答） */
+export function getAssessment(id: number) {
+  return get<Assessment>(`/api/study/assessment/${id}`)
 }
 
 /** 诊断报告列表（按时间倒序；后端分页返回，取 records）；与作业列表同口径取 50 条 */
